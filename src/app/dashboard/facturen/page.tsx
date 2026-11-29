@@ -1,4 +1,5 @@
 import { factuurLijst } from "@/db/facturen";
+import { verwijderdeFacturen } from "@/db/bestelling-verwijderen";
 import { Cel, Leeg, Paneel, Rij, Status, Tabel } from "@/components/dashboard/ui";
 import { vereisDashboard } from "@/lib/sessie";
 import { magFactureren, vereis } from "@/lib/rollen";
@@ -18,7 +19,7 @@ export default async function FacturenPagina() {
   const actor = await vereisDashboard();
   vereis(magFactureren(actor.rol), "facturen openen");
 
-  const facturen = await factuurLijst(200);
+  const [facturen, verwijderd] = await Promise.all([factuurLijst(200), verwijderdeFacturen()]);
 
   // Wat er ontbreekt om een factuur te kunnen maken én te laten betalen.
   // Liever hier benoemd dan pas na het invullen van het hele formulier.
@@ -110,6 +111,29 @@ export default async function FacturenPagina() {
           </Tabel>
         )}
       </Paneel>
+
+      {/* De verklaring bij gaten in de factuurnummers: wat er ooit een
+          nummer kreeg en daarna is verwijderd, met datum en door wie. */}
+      {verwijderd.length > 0 ? (
+        <Paneel titel="Verwijderde facturen">
+          <Tabel koppen={["Factuur", "Bestelling", "Totaal", "Factuurdatum", "Verwijderd op", "Door"]}>
+            {verwijderd.map((v) => (
+              <Rij key={v.id}>
+                <Cel mono>{v.factuurnummer}</Cel>
+                <Cel mono>{v.ordernummer}</Cel>
+                <Cel mono>{euro(v.totaalInclBtwCenten)}</Cel>
+                <Cel mono>{formatteerNl(v.geplaatstOp.toISOString().slice(0, 10))}</Cel>
+                <Cel mono>{formatteerNl(v.verwijderdOp.toISOString().slice(0, 10))}</Cel>
+                <Cel>{v.verwijderdDoor}</Cel>
+              </Rij>
+            ))}
+          </Tabel>
+          <p className="border-t border-railstaal/50 px-4 py-3 text-xs text-staal-tekst sm:px-5">
+            Nooit betaald en daarna verwijderd (testfacturen, vergissingen).
+            Deze nummers ontbreken daarom in de reeks hierboven.
+          </p>
+        </Paneel>
+      ) : null}
     </div>
   );
 }

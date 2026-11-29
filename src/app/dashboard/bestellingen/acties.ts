@@ -5,6 +5,9 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { vereisDashboard } from "@/lib/sessie";
+import { magBestellingVerwijderen, vereis } from "@/lib/rollen";
+import { verwijderOnbetaaldeBestelling } from "@/db/bestelling-verwijderen";
+import { laatSessieVerlopen, stripeBeschikbaar } from "@/lib/stripe";
 import {
   stuurBerichtAanKlant,
   stuurBerichtkopie,
@@ -181,4 +184,44 @@ export async function stuurKlantbericht(
       ? `Verstuurd aan ${klantEmail}. Kopie staat in je postvak.`
       : `Verstuurd aan ${klantEmail}. Kopie mislukte: ${kopie.reden}`,
   };
+}
+
+/**
+ * Een nooit-betaalde bestelling definitief verwijderen (testbestelling,
+ * vergissing). Alleen de admin, en alleen na het overtypen van het
+ * bestelnummer: dit is niet terug te draaien.
+ *
+ * Of het mag, beslist db/bestelling-verwijderen: betaalde, verzonden of
+ * geleverde bestellingen blijven altijd staan.
+ */
+export async function verwijderBestelling(
+  _vorige: AfhandelStaat,
+  formData: FormData,
+): Promise<AfhandelStaat> {
+  const actor = await vereisDashboard();
+  vereis(magBestellingVerwijderen(actor.rol), "bestelling verwijderen");
+
+  const ordernummer = String(formData.get("ordernummer") ?? "").trim();
+  const bevestiging = String(formData.get("bevestiging") ?? "").trim().toUpperCase();
+  if (!ordernummer) return { fase: "fout", melding: "Geen bestelnummer." };
+  if (bevestiging !== ordernummer.toUpperCase()) {
+    return { fase: "fout", melding: "Het overgetypte bestelnummer klopt niet. Er is niets verwijderd." };
+  }
+
+  const uitkomst = await verwijderOnbetaaldeBestelling(ordernummer, actor.email);
+  if (!uitkomst.ok) return { fase: "fout", melding: uitkomst.reden };
+
+  console.warn(
+    `[verwijderen] ${uitkomst.ordernummer}${uitkomst.factuurnummer ? ` (${uitkomst.factuurnummer})` : ""} verwijderd door ${actor.email}`,
+  );
+
+  // De betaallink onbruikbaar maken: niemand mag nog kunnen betalen voor
+  // een bestelling die niet meer bestaat. Lukt dat niet, dan is de
+  // bestelling evengoed weg; een open sessie verloopt vanzelf.
+  if (uitkomst.sessieId?.startsWith("cs_") && stripeBeschikbaar()) {
+    await laatSessieVerlopen(uitkomst.sessieId);
+  }
+
+  revalidatePath("/dashboard", "layout");
+  return { fase: "klaar", melding: `${uitkomst.ordernummer} is verwijderd.` };
 }

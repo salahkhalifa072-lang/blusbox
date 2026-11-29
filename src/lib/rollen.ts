@@ -39,6 +39,14 @@ export function magFactureren(rol: Rol): boolean {
 }
 
 /**
+ * Een bestelling definitief verwijderen — admin only. Alleen mogelijk bij
+ * een bestelling die nooit betaald is (zie db/bestelling-verwijderen).
+ */
+export function magBestellingVerwijderen(rol: Rol): boolean {
+  return rol === "admin";
+}
+
+/**
  * Verkopen aan de deur invoeren en laten afrekenen. Een verkoper ziet
  * alleen zijn eigen verkopen en kan geen prijzen aanpassen; de admin mag
  * meekijken en zelf ook verkopen.

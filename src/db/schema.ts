@@ -685,6 +685,34 @@ export const toestemmingTellingen = pgTable(
   (t) => [primaryKey({ columns: [t.dag, t.keuze] })],
 );
 
+/* --------------------------------------------- verwijderde bestellingen */
+
+/**
+ * Wat er overblijft van een verwijderde bestelling: het nummer, het
+ * factuurnummer als dat er was, het bedrag en wie hem wanneer weghaalde.
+ * Geen naam, adres of e-mailadres.
+ *
+ * Verwijderen kan alleen bij bestellingen die nooit betaald zijn
+ * (testbestellingen, vergissingen). Maar een baliefactuur heeft al een
+ * nummer uit de doorlopende reeks, en dan valt er een gat. Deze regel is
+ * de verklaring bij dat gat: F-2026-0001 ontbreekt niet zomaar, hij is op
+ * die dag door die beheerder verwijderd.
+ */
+export const verwijderdeBestellingen = pgTable("verwijderde_bestellingen", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ordernummer: text("ordernummer").notNull(),
+  factuurnummer: text("factuurnummer"),
+  totaalInclBtwCenten: integer("totaal_incl_btw_centen").notNull(),
+  /** De status op het moment van verwijderen: nieuw of geannuleerd. */
+  status: text("status").notNull(),
+  geplaatstOp: timestamp("geplaatst_op", { withTimezone: true }).notNull(),
+  /** E-mailadres van de beheerder die verwijderde. */
+  verwijderdDoor: text("verwijderd_door").notNull(),
+  verwijderdOp: timestamp("verwijderd_op", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export type Contactbericht = typeof contactberichten.$inferSelect;
 export type Contactantwoord = typeof contactantwoorden.$inferSelect;
 

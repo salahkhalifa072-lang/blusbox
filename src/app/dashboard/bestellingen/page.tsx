@@ -12,6 +12,8 @@ import { euro } from "@/lib/pricing";
 import { formatteerNl } from "@/lib/levensduur";
 import { herkomstTekst, type Herkomst } from "@/lib/herkomst";
 import { Afhandelen } from "./afhandelen";
+import { vereisDashboard } from "@/lib/sessie";
+import { magBestellingVerwijderen } from "@/lib/rollen";
 import { Bericht } from "./bericht";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,9 @@ export default async function BestellingenPagina({
   const zoek = (Array.isArray(sp.zoek) ? sp.zoek[0] : sp.zoek)?.trim().slice(0, 80) ?? "";
   const ruwFilter = Array.isArray(sp.filter) ? sp.filter[0] : sp.filter;
   const filter: Bestelfilter = isBestelfilter(ruwFilter) ? ruwFilter : "alle";
+
+  const actor = await vereisDashboard();
+  const magVerwijderen = magBestellingVerwijderen(actor.rol);
 
   const [bestellingen, aantallen, herkomsten] = await Promise.all([
     bestellingenLijst(200, { zoek, filter }),
@@ -193,6 +198,7 @@ export default async function BestellingenPagina({
                     verzonden={b.verzondenOp !== null}
                     geleverd={b.geleverdOp !== null}
                     balieverkoop={b.balieverkoop}
+                    magVerwijderen={magVerwijderen}
                   />
                 </Cel>
                 <Cel>

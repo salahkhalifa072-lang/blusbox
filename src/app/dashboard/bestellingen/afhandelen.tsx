@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   markeerGeleverd,
   markeerVerzonden,
+  verwijderBestelling,
   type AfhandelStaat,
 } from "./acties";
 
@@ -22,6 +23,61 @@ function Knop({ label }: { label: string }) {
 }
 
 /**
+ * Een nooit-betaalde bestelling verwijderen, in twee stappen: eerst de
+ * knop, dan het bestelnummer overtypen. Verwijderen is definitief, en een
+ * verkeerde klik in een lange lijst is zo gemaakt.
+ */
+function Verwijderen({ ordernummer }: { ordernummer: string }) {
+  const [open, setOpen] = useState(false);
+  const [staat, actie] = useActionState<AfhandelStaat, FormData>(verwijderBestelling, {
+    fase: "leeg",
+  });
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="data text-xs text-blusrood-op-licht underline underline-offset-4 hover:text-antraciet"
+      >
+        Verwijderen
+      </button>
+    );
+  }
+
+  return (
+    <form action={actie} className="space-y-1.5 rounded-xl border border-blusrood-op-licht/50 p-2.5">
+      <input type="hidden" name="ordernummer" value={ordernummer} />
+      <label htmlFor={`weg-${ordernummer}`} className="block text-xs leading-snug">
+        Definitief verwijderen, niet terug te draaien. Typ{" "}
+        <span className="data font-medium">{ordernummer}</span> over:
+      </label>
+      <input
+        id={`weg-${ordernummer}`}
+        name="bevestiging"
+        autoComplete="off"
+        className="data w-40 rounded-[var(--radius-control)] border border-railstaal bg-kastwit px-2 py-1 text-xs"
+      />
+      <div className="flex items-center gap-2">
+        <Knop label="Verwijder definitief" />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="data text-xs underline underline-offset-4"
+        >
+          Annuleren
+        </button>
+      </div>
+      {staat.fase === "fout" ? (
+        <p role="alert" className="text-xs text-blusrood-op-licht">
+          {staat.melding}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/**
  * Afhandeling per bestelling.
  *
  * Het track-and-tracenummer is optioneel: niet elke zending heeft er een op
@@ -34,6 +90,7 @@ export function Afhandelen({
   verzonden,
   geleverd,
   balieverkoop = false,
+  magVerwijderen = false,
 }: {
   ordernummer: string;
   status: string;
@@ -41,6 +98,8 @@ export function Afhandelen({
   geleverd: boolean;
   /** Meegenomen aan de balie: er valt niets te verzenden of te bezorgen. */
   balieverkoop?: boolean;
+  /** Alleen de admin, en alleen bij een bestelling die nooit betaald is. */
+  magVerwijderen?: boolean;
 }) {
   const [verzendStaat, verzendActie] = useActionState<AfhandelStaat, FormData>(
     markeerVerzonden,
@@ -54,9 +113,14 @@ export function Afhandelen({
   const staat =
     verzendStaat.fase !== "leeg" ? verzendStaat : bezorgStaat;
 
-  if (status === "nieuw") {
+  if (status === "nieuw" || status === "geannuleerd") {
     return (
-      <span className="data text-xs text-staal-tekst">wacht op betaling</span>
+      <div className="space-y-1.5">
+        <span className="data block text-xs text-staal-tekst">
+          {status === "nieuw" ? "wacht op betaling" : "niet betaald"}
+        </span>
+        {magVerwijderen && !verzonden && !geleverd ? <Verwijderen ordernummer={ordernummer} /> : null}
+      </div>
     );
   }
 
