@@ -79,7 +79,7 @@ export function AantalKiezer() {
         {/* Het totaal naast het aantal: dat is wat de klant straks
             betaalt, en daar hoort hij niet voor te hoeven rekenen. */}
         <p className="data ml-auto text-right text-sm text-kastwit/80" aria-live="polite">
-          <span className="block text-[11px] uppercase tracking-widest text-kastwit/50">Totaal</span>
+          <span className="block text-[11px] uppercase tracking-widest text-kastwit/60">Totaal</span>
           <span className="text-lg text-kastwit">{euro(totaal)}</span>
         </p>
       </div>

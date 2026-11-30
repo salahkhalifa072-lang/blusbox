@@ -103,7 +103,7 @@ export function Betaalmethoden({ donker = false }: { donker?: boolean }) {
         ))}
       </ul>
 
-      <p className={`mt-3 text-xs ${donker ? "text-kastwit/50" : "text-staal-tekst"}`}>
+      <p className={`mt-3 text-xs ${donker ? "text-kastwit/60" : "text-staal-tekst"}`}>
         Je betaalgegevens komen nooit op onze servers — je rekent af op de
         beveiligde pagina van Stripe.
       </p>

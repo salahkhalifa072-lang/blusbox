@@ -116,7 +116,7 @@ export function Uitlegvideo({
                   </p>
                 </div>
 
-                <p className="mt-6 max-w-md text-xs leading-relaxed text-kastwit/45">
+                <p className="mt-6 max-w-md text-xs leading-relaxed text-kastwit/60">
                   Het cijfer in de video komt van Netbeheer Nederland: drie
                   elektriciteitsongelukken in huis per week, waar het er eerder
                   twee waren (

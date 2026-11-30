@@ -413,7 +413,7 @@ export default function BlusboxPage() {
                   </li>
                 ))}
               </ul>
-              <p className="data mt-6 text-[11px] text-kastwit/45">Beeld is een weergave.</p>
+              <p className="data mt-6 text-[11px] text-kastwit/60">Beeld is een weergave.</p>
             </div>
             <div className="order-1 mx-auto h-[min(78vh,44rem)] w-full max-w-md lg:order-2">
               <VerpakkingZweeft variant="draait" />

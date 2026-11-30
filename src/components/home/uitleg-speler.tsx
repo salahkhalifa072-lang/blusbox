@@ -211,7 +211,7 @@ export function UitlegSpeler({
                   }`}
                 >
                   <span className="flex items-baseline gap-3">
-                    <span className={`data text-xs ${nu ? "text-blusrood-op-donker" : "text-kastwit/45"}`}>
+                    <span className={`data text-xs ${nu ? "text-blusrood-op-donker" : "text-kastwit/60"}`}>
                       {tijdcode(h.start)}
                     </span>
                     <span className="font-display text-lg text-kastwit sm:text-xl">{h.titel}</span>
