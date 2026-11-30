@@ -9,6 +9,7 @@ import {
 } from "@/lib/reviews";
 import Image from "next/image";
 import { VideoBlock } from "@/components/ui/video-block";
+import { Veegrij } from "@/components/ui/veegrij";
 import { formatteerNl } from "@/lib/levensduur";
 import { Sterren } from "./sterren";
 import { TrustpilotWidget } from "./trustpilot-widget";
@@ -171,11 +172,15 @@ export function Reviews({
 
         {/* Op een telefoon een veegrij: acht kaarten met foto onder elkaar
             waren bijna vijf schermlengtes. Vanaf tablet weer een raster. */}
-        <ul className="-mx-6 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+        <Veegrij
+          als="ul"
+          label="Beoordelingen van kopers"
+          className="-mx-6 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3"
+        >
           {(maxAantal ? reviews.slice(0, maxAantal) : reviews).map((r, i) => (
             <Kaart key={`${r.naam}-${i}`} review={r} />
           ))}
-        </ul>
+        </Veegrij>
 
         <p className="mt-6 max-w-2xl text-xs text-staal-tekst">
           Beoordelingen komen van mensen die de Blusbox bij ons gekocht

@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { Uitlegvideo } from "@/components/home/uitlegvideo";
 import { Reveal } from "@/components/ui/reveal";
+import { Veegrij } from "@/components/ui/veegrij";
 import { LogoBadge } from "@/components/site/logo";
 import { UspBar } from "@/components/site/usp-bar";
 import { Getest } from "@/components/site/getest";
@@ -227,7 +228,10 @@ export default function Home() {
               </h2>
             </Reveal>
             {/* Op een telefoon een veegrij, zoals de stappen erboven. */}
-            <div className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0">
+            <Veegrij
+              label="Waarom de meterkast"
+              className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0"
+            >
               {panels.map((panel, i) => (
                 <Reveal key={panel.nr} delay={i * 70} className="w-[78%] shrink-0 snap-start sm:w-auto">
                   <article className="h-full rounded-3xl bg-kastwit-dim p-6 sm:p-8">
@@ -241,7 +245,7 @@ export default function Home() {
                   </article>
                 </Reveal>
               ))}
-            </div>
+            </Veegrij>
             {/* Links met de zoekterm als tekst: zo weet Google waar die
                 pagina's over gaan, en bezoekers kunnen verder lezen. */}
             <ul className="mt-8 flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:gap-x-8">

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { SectieLabel } from "@/components/ui/sectielabel";
 import { Reveal } from "@/components/ui/reveal";
+import { Veegrij } from "@/components/ui/veegrij";
 import { gratisVerzending } from "@/lib/pricing";
 import { VideoBlock } from "@/components/ui/video-block";
 
@@ -92,7 +93,11 @@ export function ZoWerktHet() {
 
         {/* Op mobiel vegen, vanaf tablet een raster: vier hoge kaarten
             onder elkaar kosten op een telefoon vier schermen. */}
-        <ol className="-mx-6 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        <Veegrij
+          als="ol"
+          label="De stappen van bestellen tot bescherming"
+          className="-mx-6 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4"
+        >
           {stappen.map((s, i) => (
             <li key={s.kop} className="w-[78%] shrink-0 snap-start sm:w-auto">
               <Reveal delay={i * 70} className="h-full">
@@ -136,7 +141,7 @@ export function ZoWerktHet() {
               </Reveal>
             </li>
           ))}
-        </ol>
+        </Veegrij>
       </div>
     </section>
   );
