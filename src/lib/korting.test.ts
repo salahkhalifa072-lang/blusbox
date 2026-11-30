@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  controleerNieuweCode,
+  eindeVanDag,
   MAX_PERCENTAGE_BP,
   beoordeelCode,
   kortingCenten,
@@ -245,5 +247,88 @@ describe("rookmelder in hetzelfde mandje", () => {
     expect(o.aantalModules).toBe(0);
     expect(o.leeg).toBe(false);
     expect(o.totalen.totaalInclBtwCenten).toBe(1695);
+  });
+});
+
+describe("eindeVanDag", () => {
+  it("loopt tot middernacht Nederlandse tijd, winter en zomer", () => {
+    expect(eindeVanDag("2026-12-31")?.toISOString()).toBe("2026-12-31T23:00:00.000Z");
+    expect(eindeVanDag("2026-07-15")?.toISOString()).toBe("2026-07-15T22:00:00.000Z");
+  });
+
+  it("weigert een datum die niet bestaat", () => {
+    expect(eindeVanDag("2026-02-31")).toBeNull();
+    expect(eindeVanDag("31-12-2026")).toBeNull();
+    expect(eindeVanDag("")).toBeNull();
+  });
+});
+
+describe("controleerNieuweCode", () => {
+  const nu = new Date("2026-11-30T12:00:00Z");
+  const basis = {
+    code: "Kerst 10",
+    omschrijving: "  Kerstactie  ",
+    percentage: "10",
+    geldigTot: "",
+    maxGebruik: "",
+    bevestigd: false,
+  };
+
+  it("maakt een nette code van wat er getypt is", () => {
+    const uit = controleerNieuweCode(basis, nu);
+    expect(uit).toEqual({
+      goed: true,
+      code: {
+        code: "kerst10",
+        omschrijving: "Kerstactie",
+        percentageBp: 1000,
+        geldigTot: null,
+        maxGebruik: null,
+      },
+    });
+  });
+
+  it("accepteert een komma in het percentage", () => {
+    const uit = controleerNieuweCode({ ...basis, percentage: "12,5" }, nu);
+    expect(uit.goed && uit.code.percentageBp).toBe(1250);
+  });
+
+  it("weigert lege, te korte of vreemde codes", () => {
+    for (const code of ["", "ab", "kort!", "één"]) {
+      const uit = controleerNieuweCode({ ...basis, code }, nu);
+      expect(uit.goed ? null : uit.velden.code).toBeTruthy();
+    }
+  });
+
+  it("weigert 0%, meer dan 50% en drie decimalen", () => {
+    for (const percentage of ["0", "", "abc", "51", "10,125", "-5"]) {
+      const uit = controleerNieuweCode({ ...basis, percentage }, nu);
+      expect(uit.goed ? null : uit.velden.percentage).toBeTruthy();
+    }
+  });
+
+  it("vraagt vanaf 25% een bevestiging", () => {
+    const zonder = controleerNieuweCode({ ...basis, percentage: "25" }, nu);
+    expect(zonder.goed).toBe(false);
+    const met = controleerNieuweCode({ ...basis, percentage: "25", bevestigd: true }, nu);
+    expect(met.goed && met.code.percentageBp).toBe(2500);
+    const minder = controleerNieuweCode({ ...basis, percentage: "24,99" }, nu);
+    expect(minder.goed).toBe(true);
+  });
+
+  it("zet een einddatum op het einde van die dag en weigert het verleden", () => {
+    const goed = controleerNieuweCode({ ...basis, geldigTot: "2026-12-31" }, nu);
+    expect(goed.goed && goed.code.geldigTot?.toISOString()).toBe("2026-12-31T23:00:00.000Z");
+    // Vandaag zelf mag: geldig tot en met vandaag.
+    expect(controleerNieuweCode({ ...basis, geldigTot: "2026-11-30" }, nu).goed).toBe(true);
+    expect(controleerNieuweCode({ ...basis, geldigTot: "2026-11-29" }, nu).goed).toBe(false);
+  });
+
+  it("accepteert een maximum als heel getal vanaf 1", () => {
+    const goed = controleerNieuweCode({ ...basis, maxGebruik: "100" }, nu);
+    expect(goed.goed && goed.code.maxGebruik).toBe(100);
+    for (const maxGebruik of ["0", "2,5", "-1", "veel"]) {
+      expect(controleerNieuweCode({ ...basis, maxGebruik }, nu).goed).toBe(false);
+    }
   });
 });

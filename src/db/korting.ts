@@ -6,6 +6,7 @@ import {
   normaliseerCode,
   type KortingOordeel,
   type Kortingscode,
+  type NieuweCode,
 } from "@/lib/korting";
 
 /**
@@ -100,4 +101,18 @@ export async function zetActief(code: string, actief: boolean): Promise<void> {
     .update(kortingscodes)
     .set({ actief })
     .where(eq(kortingscodes.code, normaliseerCode(code)));
+}
+
+/**
+ * Een nieuwe code opslaan. Geeft "bestaat" terug als de code er al is,
+ * ook als die is uitgezet: een oude code met een nieuw percentage laten
+ * terugkomen zou bestellingen van toen onverklaarbaar maken.
+ */
+export async function maakCode(code: NieuweCode): Promise<"gemaakt" | "bestaat"> {
+  const [rij] = await db
+    .insert(kortingscodes)
+    .values({ ...code, actief: true })
+    .onConflictDoNothing({ target: kortingscodes.code })
+    .returning({ id: kortingscodes.id });
+  return rij ? "gemaakt" : "bestaat";
 }

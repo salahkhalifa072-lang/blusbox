@@ -4,6 +4,9 @@ import { alleCodes } from "@/db/korting";
 import { toonPercentage } from "@/lib/korting";
 import { formatteerNl } from "@/lib/levensduur";
 import { ActiefKnop } from "@/components/dashboard/kortingscode-knop";
+import { NieuweKortingscode } from "@/components/dashboard/nieuwe-kortingscode";
+import { vereisDashboard } from "@/lib/sessie";
+import { magKortingscodesMaken } from "@/lib/rollen";
 
 export const metadata: Metadata = {
   title: "Kortingscodes",
@@ -17,17 +20,14 @@ const datum = (d: Date | null) =>
   d ? formatteerNl(d.toISOString().slice(0, 10)) : "geen einddatum";
 
 /**
- * Beheer van de kortingscodes.
+ * Beheer van de kortingscodes: aanmaken (alleen de admin) en aan- of
+ * uitzetten.
  *
- * Aan- en uitzetten kan hier; nieuwe codes maken bewust niet. Eén code
- * aanmaken is zeldzaam en kan in de database, maar een knop ervoor
- * betekent een formulier met percentage, einddatum en maximum, en elk
- * van die velden is een manier om per ongeluk 90% korting live te zetten.
- * Komt er behoefte aan meer acties tegelijk, dan is dat het moment om het
- * formulier wél te bouwen — met een bevestiging op het percentage.
+ * Verwijderen kan niet: een verwijderde code laat bestellingen achter met
+ * een korting die nergens meer op terug te voeren is. Uitzetten volstaat.
  */
 export default async function KortingscodesPagina() {
-  const codes = await alleCodes();
+  const [actor, codes] = await Promise.all([vereisDashboard(), alleCodes()]);
 
   const actief = codes.filter((c) => c.actief);
   const ingewisseld = codes.reduce((som, c) => som + c.aantalGebruikt, 0);
@@ -49,6 +49,12 @@ export default async function KortingscodesPagina() {
         <Tegel label="Actief" waarde={String(actief.length)} />
         <Tegel label="Keer ingewisseld" waarde={String(ingewisseld)} />
       </div>
+
+      {magKortingscodesMaken(actor.rol) && (
+        <Paneel titel="Nieuwe code">
+          <NieuweKortingscode />
+        </Paneel>
+      )}
 
       <Paneel titel="Alle codes">
         {codes.length === 0 ? (

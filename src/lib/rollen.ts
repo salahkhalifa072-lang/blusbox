@@ -47,6 +47,15 @@ export function magBestellingVerwijderen(rol: Rol): boolean {
 }
 
 /**
+ * Nieuwe kortingscodes aanmaken — admin only. Een code geeft korting op
+ * elke bestelling waar hij op komt; wie dat mag uitdelen, beslist de
+ * eigenaar.
+ */
+export function magKortingscodesMaken(rol: Rol): boolean {
+  return rol === "admin";
+}
+
+/**
  * Verkopen aan de deur invoeren en laten afrekenen. Een verkoper ziet
  * alleen zijn eigen verkopen en kan geen prijzen aanpassen; de admin mag
  * meekijken en zelf ook verkopen.
