@@ -1,13 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { PRIJS_INCL_CENTEN } from "../src/lib/pricing";
+
 /**
  * Het pad waar geld aan hangt. Dit gaat tot en met de laatste stap vóór de
  * betaalpagina; verder gaan zou een echte Stripe-sessie aanmaken.
  */
 
-const PRIJS_CENTEN = 2895;
+/**
+ * De prijs komt uit dezelfde bron als de site. Een prijswijziging is geen
+ * fout; wat hier bewaakt wordt is dat wagen, btw-splitsing en betaalknop
+ * allemaal op dat ene bedrag uitkomen.
+ */
+const PRIJS_CENTEN = PRIJS_INCL_CENTEN;
 
-/** Zoals de site het schrijft: € 28,95, met een vaste spatie. */
+/**
+ * Zoals de site het schrijft: "€ 49,50", met een vaste spatie. Bewust een
+ * eigen opmaak en niet `euro` uit pricing.ts, anders controleert de site
+ * zichzelf.
+ */
 const euro = (centen: number) =>
   `€ ${(centen / 100).toFixed(2).replace(".", ",")}`;
 
@@ -37,8 +48,9 @@ test.describe("winkelwagen", () => {
       /winkelwagen/i,
     );
     // De klant betaalt exact wat er op de pagina stond. Dat is niet
-    // vanzelfsprekend: € 28,95 is niet te maken door btw op te tellen bij
-    // een heel aantal centen, dus de berekening loopt andersom.
+    // vanzelfsprekend: een prijs incl. btw is lang niet altijd te maken
+    // door btw op te tellen bij een heel aantal centen (met € 28,95 lukte
+    // dat niet), dus de berekening loopt andersom.
     await expect(overzicht(page)).toContainText(euro(PRIJS_CENTEN));
   });
 

@@ -1,22 +1,31 @@
 import { expect, test } from "@playwright/test";
 
+import { PRIJS_INCL_CENTEN } from "../src/lib/pricing";
+
 /**
  * De publieke pagina's: staat de prijs er goed op, is de verzendbelofte
  * zichtbaar, en klopt wat we aan Google vertellen met wat de bezoeker ziet.
  */
 
-/** Wat er op de site hoort te staan. Faalt zodra iets uit de pas loopt. */
-const PRIJS = "€ 28,95";
+/**
+ * Wat er op de site hoort te staan. De prijs zelf komt uit pricing.ts, de
+ * schrijfwijze niet: zo valt het op als een pagina een ander bedrag of een
+ * andere opmaak toont dan de rest.
+ */
+const PRIJS = `€ ${(PRIJS_INCL_CENTEN / 100).toFixed(2).replace(".", ",")}`;
+
+/** Dezelfde prijs zoals schema.org hem wil: punt als decimaalteken. */
+const PRIJS_SCHEMA = (PRIJS_INCL_CENTEN / 100).toFixed(2);
 
 test.describe("home", () => {
   test("toont de kop, de prijs en de verzendbelofte", async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/Blusbox/);
-    // De kop is opgesplitst rond het product; de sr-only zin draagt de hele
-    // regel voor voorleessoftware.
+    // "Blusbox," staat één keer in de html en is op een telefoon alleen
+    // voor voorleessoftware; de hele zin moet er hoe dan ook staan.
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Als alles al is misgegaan, grijpt Blusbox in.",
+      "Blusbox, dé brandblusser voor in de meterkast!",
     );
 
     await expect(page.getByText(PRIJS).first()).toBeVisible();
@@ -46,7 +55,10 @@ test.describe("home", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/");
-    await expect(page.getByText("Waarom juist de meterkast")).toBeVisible();
+    // De kop van de sectie, niet de gelijkluidende zin bij de uitlegvideo.
+    await expect(
+      page.getByRole("heading", { name: "Waarom juist de meterkast" }),
+    ).toBeVisible();
     await expect(page.getByText(PRIJS).first()).toBeVisible();
     await context.close();
   });
@@ -56,7 +68,11 @@ test.describe("productpagina", () => {
   test("toont prijs, btw-regel en gratis verzending", async ({ page }) => {
     await page.goto("/blusbox");
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Blusbox");
+    // Naam en omschrijving in één kop; de omschrijving staat op een eigen
+    // regel, zonder spatie ertussen in de html.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /^Blusbox\s*automatische brandblusser voor de meterkast$/,
+    );
     await expect(page.getByText(PRIJS).first()).toBeVisible();
     // "incl. btw" staat ook in een balk die per breedte verborgen is
     await expect(
@@ -81,7 +97,7 @@ test.describe("productpagina", () => {
     expect(product).toBeTruthy();
     // Gestructureerde data die afwijkt van de zichtbare prijs is een reden
     // voor Google om de rich result te laten vallen.
-    expect(product.offers.price).toBe("28.95");
+    expect(product.offers.price).toBe(PRIJS_SCHEMA);
     expect(product.offers.priceCurrency).toBe("EUR");
     expect(product.offers.shippingDetails.shippingRate.value).toBe("0");
   });
