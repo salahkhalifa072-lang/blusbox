@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pasKlopt } from "@/lib/bestelpas";
 import { geefBestelpas } from "@/lib/bestelpas-cookie";
+import { BETAALPAGINA_COOKIE } from "@/lib/afrekenteller";
 
 /**
  * Waar de betaalpagina de klant naartoe terugstuurt.
@@ -31,8 +32,12 @@ export async function GET(
   }
   // Ook bij een verkeerde code door naar de bestelpagina: die toont dan
   // alleen de status, zonder gegevens.
-  return NextResponse.redirect(
+  const antwoord = NextResponse.redirect(
     new URL(`/bestelling/${encodeURIComponent(ordernummer)}`, `${url.protocol}//${url.host}`),
     303,
   );
+  // Hier komt alleen wie de betaling heeft afgerond: het merkteken voor
+  // "terug zonder betalen" (zie lib/afrekenteller) kan dus weg.
+  antwoord.cookies.delete(BETAALPAGINA_COOKIE);
+  return antwoord;
 }

@@ -27,7 +27,7 @@ function Knop() {
 
 export function SnelAfrekenen() {
   return (
-    <div className="mt-6">
+    <div className="mt-4 lg:mt-6">
       <form action={snelAfrekenen}>
         <Knop />
       </form>
@@ -36,7 +36,7 @@ export function SnelAfrekenen() {
         <span className="data rounded-full border border-railstaal/60 px-2.5 py-0.5">iDEAL</span>
         <span>· adres vul je in op de betaalpagina</span>
       </p>
-      <div className="mt-5 flex items-center gap-3 text-xs text-staal-tekst">
+      <div className="mt-4 flex items-center gap-3 text-xs text-staal-tekst lg:mt-5">
         <span className="h-px flex-1 bg-railstaal/50" />
         of vul je gegevens zelf in
         <span className="h-px flex-1 bg-railstaal/50" />

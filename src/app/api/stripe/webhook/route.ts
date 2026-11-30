@@ -12,6 +12,7 @@ import {
 } from "@/lib/mail";
 import { markeerFactuurBetaald } from "@/db/facturen";
 import { meldMetaAankoop } from "@/lib/meta-capi";
+import { telAfrekenstapStil } from "@/db/afrekentelling";
 import {
   draaiCommissieTerug,
   maakCommissieVoorBestelling,
@@ -166,6 +167,10 @@ export async function POST(request: Request) {
           status,
           sessie.customer_details?.name ?? undefined,
         );
+
+        // De eigen afrekenteller (zie db/afrekentelling). Alleen de webshop
+        // komt hier: factuur en deurverkoop zijn hierboven al afgehandeld.
+        if (status === "betaald") await telAfrekenstapStil("betaald");
 
         // Mail pas als het geld binnen is. Een mislukte verzending wordt
         // gelogd en nooit opnieuw gegooid: de betaling is al geslaagd, en

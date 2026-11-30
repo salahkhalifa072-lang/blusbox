@@ -120,6 +120,13 @@
       "when": 1795980261669,
       "tag": "0016_verwijderde_bestellingen",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795991339782,
+      "tag": "0017_afreken_tellingen",
+      "breakpoints": true
     }
   ]
 }

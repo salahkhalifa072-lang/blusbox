@@ -685,6 +685,29 @@ export const toestemmingTellingen = pgTable(
   (t) => [primaryKey({ columns: [t.dag, t.keuze] })],
 );
 
+/* ------------------------------------------------- afrekenen per stap */
+
+/**
+ * Waar bezoekers bij het afrekenen afhaken: per dag en per stap een teller.
+ *
+ * Geen bezoeker, geen bestelnummer, geen bedrag: alleen aantallen. "geopend"
+ * en "begonnen" komen uit de browser en tellen één keer per bezoek;
+ * "formulier" en "snel" (doorgestuurd naar de betaalpagina, via het
+ * formulier of via snel afrekenen), "terug" en "betaald" tellen per
+ * bestelling.
+ */
+export const afrekenTellingen = pgTable(
+  "afreken_tellingen",
+  {
+    dag: date("dag").notNull(),
+    stap: text("stap")
+      .$type<"geopend" | "begonnen" | "formulier" | "snel" | "terug" | "betaald">()
+      .notNull(),
+    aantal: integer("aantal").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.dag, t.stap] })],
+);
+
 /* --------------------------------------------- verwijderde bestellingen */
 
 /**

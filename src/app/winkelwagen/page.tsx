@@ -9,6 +9,8 @@ import { euro, verzendwaarde } from "@/lib/pricing";
 import { wijzigWagenAantal, verwijderUitWagen } from "./acties";
 import { Rookmelderaanbod } from "@/components/winkel/rookmelderaanbod";
 import { ROOKMELDER_SLUG } from "@/lib/catalogus";
+import { TerugkeerGeteld } from "@/components/meting/afrekenteller";
+import { BovenaanBeginnen } from "@/components/site/bovenaan-beginnen";
 
 export const metadata: Metadata = {
   title: "Winkelwagen",
@@ -56,6 +58,8 @@ export default async function WinkelwagenPage() {
 
   return (
     <>
+      <TerugkeerGeteld />
+      <BovenaanBeginnen />
       <PageHeader
         eyebrow="bestellen"
         title="Winkelwagen"

@@ -132,6 +132,12 @@ export default function PrivacyverklaringPage() {
               Google en Meta, alleen als je toestemming geeft voor
               advertentiemeting (zie hieronder);
             </li>
+            <li>
+              PDOK, het adressenbestand van de overheid (Kadaster). Bij het
+              afrekenen zoeken wij daar de straat en plaats op die bij je
+              postcode en huisnummer horen. Alleen die twee gaan mee, vanaf
+              onze server: niet je naam, e-mailadres of IP-adres;
+            </li>
             <li>de vervoerder die je pakket bezorgt.</li>
           </ul>
           <p>

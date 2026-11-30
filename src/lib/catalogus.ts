@@ -13,6 +13,8 @@ import { PRIJS_EXCL_CENTEN, PRIJS_INCL_CENTEN } from "./pricing";
 export type CatalogusItem = {
   slug: string;
   naam: string;
+  /** Eén woord, voor de dichtgeklapte samenvatting bij het afrekenen. */
+  korteNaam: string;
   omschrijving: string;
   prijsExclBtwCenten: number;
   /** Geadverteerde brutoprijs. Consumentenregels worden hiervandaan geteld. */
@@ -45,6 +47,7 @@ export const catalogus: CatalogusItem[] = [
   {
     slug: "blusbox",
     naam: "Blusbox blusmodule",
+    korteNaam: "Blusbox",
     omschrijving:
       "Automatische blusmodule voor de meterkast. Activeert zichzelf bij 170 °C, zonder stroom en zonder bediening.",
     prijsExclBtwCenten: PRIJS_EXCL_CENTEN,
@@ -59,6 +62,7 @@ export const catalogus: CatalogusItem[] = [
   {
     slug: "vervangmodule",
     naam: "Vervangmodule",
+    korteNaam: "Vervangmodule",
     omschrijving:
       "Vervanging na tien jaar of na een activering. Zelfde module, bedoeld voor een bestaande plaatsing.",
     prijsExclBtwCenten: PRIJS_EXCL_CENTEN,
@@ -75,6 +79,7 @@ export const catalogus: CatalogusItem[] = [
     // Feiten van de productpagina van ELRO (FS1801).
     slug: ROOKMELDER_SLUG,
     naam: "ELRO rookmelder FS1801",
+    korteNaam: "Rookmelder",
     omschrijving:
       "Optische rookmelder volgens EN 14604, alarm van 85 dB, testknop en melding bij een lege batterij. Inclusief batterij en bevestigingsmateriaal.",
     prijsExclBtwCenten: Math.round(ROOKMELDER_INCL_CENTEN / 1.21),

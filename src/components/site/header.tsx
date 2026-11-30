@@ -20,7 +20,15 @@ const nav = [
  * Bij naar beneden scrollen schuift de pill weg en blijft alleen de
  * verzendbalk staan; naar boven scrollen haalt hem terug. Zie KopBijScrollen.
  */
-export function SiteHeader() {
+export function SiteHeader({
+  zonderBestelknop = false,
+}: {
+  /**
+   * Op de afrekenpagina: wie daar is, bestelt al. Een rode knop die
+   * terugvoert naar de productpagina leidt alleen af.
+   */
+  zonderBestelknop?: boolean;
+} = {}) {
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
       {/* Boven de pill gestapeld: de pill schuift er bij het scrollen onder weg. */}
@@ -78,12 +86,14 @@ export function SiteHeader() {
           </Link>
           <WagenBadge />
           <MobielMenu items={nav} />
-          <Link
-            href="/blusbox"
-            className="rounded-full bg-blusrood-vlak px-4 py-2 text-sm font-medium text-kastwit transition-colors hover:bg-[#9e1b18]"
-          >
-            Bestellen
-          </Link>
+          {!zonderBestelknop && (
+            <Link
+              href="/blusbox"
+              className="rounded-full bg-blusrood-vlak px-4 py-2 text-sm font-medium text-kastwit transition-colors hover:bg-[#9e1b18]"
+            >
+              Bestellen
+            </Link>
+          )}
         </div>
       </div>
       </KopBijScrollen>

@@ -34,6 +34,7 @@ import { vindItem } from "@/lib/catalogus";
 import { metaKoppelingBijAfrekenen } from "@/lib/meta-capi";
 import { beoordeelVerzending } from "@/lib/verzending";
 import { koppelAffiliateAanBestelling } from "@/lib/affiliate/koppelen";
+import { noteerNaarBetaalpagina } from "@/lib/afrekenteller-server";
 
 export type AfrekenFout = {
   velden?: Record<string, string>;
@@ -277,6 +278,7 @@ export async function rekenAf(
   // De wagen blijft staan tot er betaald is: wie op de betaalpagina op
   // "terug" drukt, hoort zijn mandje terug te vinden. De bevestigingspagina
   // leegt hem zodra de bestelling betaald is.
+  if (sessie.url) await noteerNaarBetaalpagina("formulier");
   redirect(sessie.url ?? `/bestelling/${bestelling.ordernummer}`);
 }
 
@@ -384,6 +386,7 @@ export async function snelAfrekenen(): Promise<void> {
 
   await markeerBetaald(bestelling.id, sessie.id, "nieuw");
   // Wagen blijft staan tot er betaald is; zie rekenAf.
+  if (sessie.url) await noteerNaarBetaalpagina("snel");
   redirect(sessie.url ?? `/bestelling/${bestelling.ordernummer}`);
 }
 

@@ -13,8 +13,12 @@ import { useEffect, useState } from "react";
  * is the right trade for a number almost always showing zero on a first
  * visit.
  */
+/** Gebeurtenis waarmee een pagina meldt dat de wagen is gewijzigd. */
+export const WAGEN_GEWIJZIGD = "blusbox-wagen-gewijzigd";
+
 export function WagenBadge() {
   const [aantal, setAantal] = useState<number | null>(null);
+  const [versie, setVersie] = useState(0);
   const pad = usePathname();
 
   useEffect(() => {
@@ -31,7 +35,15 @@ export function WagenBadge() {
       afgebroken = true;
     };
     // refetch after navigation, so adding to cart updates the header
-  }, [pad]);
+  }, [pad, versie]);
+
+  // Verandert de wagen zonder paginawissel (het rookmeldervinkje bij het
+  // afrekenen), dan vraagt die plek hier om een nieuwe telling.
+  useEffect(() => {
+    const opnieuw = () => setVersie((v) => v + 1);
+    window.addEventListener(WAGEN_GEWIJZIGD, opnieuw);
+    return () => window.removeEventListener(WAGEN_GEWIJZIGD, opnieuw);
+  }, []);
 
   const n = aantal ?? 0;
 

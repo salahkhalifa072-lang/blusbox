@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { abonneer, leesKeuze } from "@/lib/toestemming";
 import { conversieDoel, GA4_ID, META_PIXEL_ID } from "@/lib/meting";
 import { wisTrechterGeheugen } from "@/lib/trechter";
+import { wisAfrekenGeheugen } from "@/lib/afrekenteller";
 
 /**
  * De aankoopconversie op de bestelbevestiging.
@@ -92,6 +93,7 @@ export function Aankoop({
   useEffect(() => {
     // Er is betaald: een volgende bestelling begint de trechter opnieuw.
     wisTrechterGeheugen();
+    wisAfrekenGeheugen();
 
     const open = new Set<Platform>();
     if ((conversieDoel || GA4_ID) && !alGemeld("google", ordernummer)) open.add("google");

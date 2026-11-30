@@ -46,6 +46,24 @@ export default function CookiebeleidPage() {
             )}
           </p>
 
+          <h2>Tellers bij het afrekenen</h2>
+          <p>
+            Wij tellen zelf, op onze eigen server, hoe vaak de afrekenpagina
+            wordt geopend, hoe vaak iemand begint met invullen, doorgaat naar
+            de betaalpagina, terugkomt zonder te betalen en betaalt. Zo zien
+            wij waar het afrekenen hapert. Het zijn tellers per dag: er
+            wordt niets over jou vastgelegd en er gaat niets naar Google of
+            Meta. Ze werken ook als je hieronder voor weigeren kiest.
+          </p>
+          <p>
+            Om niet dubbel te tellen onthoudt je browser, tot je hem sluit,
+            welke stappen al geteld zijn. Ga je naar de betaalpagina, dan zet
+            de site een cookie (<code>blusbox-betaalpagina</code>) van
+            maximaal twee uur, waaraan wij zien of je daarna zonder betaling
+            terugkomt. In geen van beide staat iets waarmee je te herkennen
+            bent.
+          </p>
+
           <h2>Herkomstcookie</h2>
           <p>
             Kom je binnen via een link op een andere site, een advertentie of
