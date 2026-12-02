@@ -670,6 +670,7 @@ function maakPdf(
     klant: { ...factuur, naam: factuur.klantNaam },
     totalen: factuur.totalen,
     betaald,
+    webshop: factuur.webshop,
     betaalUrl:
       !betaald && factuur.betaaltoken
         ? betaalUrl(factuur.betaaltoken)
@@ -810,6 +811,53 @@ export async function stuurDeurverkoopFactuur(
       {
         filename: "modelformulier-herroeping-blusbox.pdf",
         content: Buffer.from(formulier).toString("base64"),
+      },
+    ],
+  });
+}
+
+/**
+ * Factuur achteraf voor een webshopbestelling, op verzoek van de klant.
+ *
+ * Al betaald bij het afrekenen, dus geen betaallink en geen nieuwe
+ * bedenktijd: die liep al vanaf de bezorging en staat in de bezorgmail.
+ */
+export async function stuurWebshopFactuur(
+  factuurnummer: string,
+): Promise<MailResultaat> {
+  if (!mailBeschikbaar()) {
+    return { verstuurd: false, reden: "MAILERSEND_API_TOKEN ontbreekt" };
+  }
+  const factuur = await haalFactuur({ factuurnummer });
+  if (!factuur) return { verstuurd: false, reden: `Factuur ${factuurnummer} niet gevonden` };
+  if (!factuur.webshop) {
+    return { verstuurd: false, reden: "Dit is geen webshopfactuur" };
+  }
+  if (!factuur.email) return { verstuurd: false, reden: "Geen e-mailadres bij deze bestelling" };
+
+  const resultaat = await factuurPdf(factuur);
+  if ("fout" in resultaat) return { verstuurd: false, reden: resultaat.fout };
+
+  const totaal = euro(factuur.totalen.totaalInclBtwCenten);
+  const aanhef = factuur.klantNaam || "klant";
+  const alineas = [
+    `Beste ${aanhef},`,
+    `In de bijlage vind je factuur ${factuur.factuurnummer} voor je bestelling ${factuur.ordernummer} bij Blusbox. Het bedrag van ${totaal} is bij het bestellen al betaald; je hoeft niets meer te doen.`,
+    `Vragen over de factuur? Mail ${bedrijf.email}, met het factuurnummer erbij.`,
+  ];
+  const voet = `${bedrijf.volledig} · KvK ${bedrijf.kvk} · ${bedrijf.email}`;
+
+  return verstuurMail({
+    naar: factuur.email,
+    onderwerp: `Factuur ${factuur.factuurnummer} van Blusbox — bestelling ${factuur.ordernummer}`,
+    html:
+      alineas.map((a) => `<p style="font:15px/1.6 -apple-system,Segoe UI,Arial,sans-serif;color:#16181a;margin:0 0 14px">${escapeHtml(a)}</p>`).join("") +
+      `<p style="font:12px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#5f666b;margin:24px 0 0">${escapeHtml(voet)}</p>`,
+    tekst: [...alineas, "", "—", voet].join("\n\n"),
+    bijlagen: [
+      {
+        filename: `factuur-${factuur.factuurnummer}.pdf`,
+        content: Buffer.from(resultaat.pdf).toString("base64"),
       },
     ],
   });

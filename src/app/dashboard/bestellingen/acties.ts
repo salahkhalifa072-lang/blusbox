@@ -5,15 +5,18 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { vereisDashboard } from "@/lib/sessie";
-import { magBestellingVerwijderen, vereis } from "@/lib/rollen";
+import { magBestellingVerwijderen, magFactureren, vereis } from "@/lib/rollen";
 import { verwijderOnbetaaldeBestelling } from "@/db/bestelling-verwijderen";
 import { laatSessieVerlopen, stripeBeschikbaar } from "@/lib/stripe";
 import {
   stuurBerichtAanKlant,
   stuurBerichtkopie,
   stuurBezorgbericht,
+  stuurFactuurKopie,
   stuurVerzendbericht,
+  stuurWebshopFactuur,
 } from "@/lib/mail";
+import { factureerWebshopbestelling } from "@/db/facturen";
 import { contactadresVanBestelling } from "@/db/queries";
 
 /**
@@ -224,4 +227,55 @@ export async function verwijderBestelling(
 
   revalidatePath("/dashboard", "layout");
   return { fase: "klaar", melding: `${uitkomst.ordernummer} is verwijderd.` };
+}
+
+/**
+ * Btw-factuur achteraf voor een betaalde webshopbestelling.
+ *
+ * Twee stappen, bewust: eerst maken (dan staat de pdf klaar om te
+ * bekijken of zelf door te sturen), pas daarna mailen. Zo gaat er niets
+ * naar de klant voordat je de factuur hebt kunnen zien.
+ */
+export async function maakWebshopFactuur(
+  _vorige: AfhandelStaat,
+  formData: FormData,
+): Promise<AfhandelStaat> {
+  const actor = await vereisDashboard();
+  vereis(magFactureren(actor.rol), "facturen maken");
+
+  const ordernummer = String(formData.get("ordernummer") ?? "").trim();
+  if (!ordernummer) return { fase: "fout", melding: "Geen bestelling gekozen." };
+
+  const uitkomst = await factureerWebshopbestelling(ordernummer);
+  if (!uitkomst.ok) return { fase: "fout", melding: uitkomst.reden };
+
+  revalidatePath("/dashboard/bestellingen");
+  revalidatePath("/dashboard/facturen");
+  return {
+    fase: "klaar",
+    melding: uitkomst.nieuw
+      ? `Factuur ${uitkomst.factuurnummer} staat klaar.`
+      : `Er was al factuur ${uitkomst.factuurnummer}.`,
+  };
+}
+
+/** De webshopfactuur naar de klant, met een kopie voor de administratie. */
+export async function mailWebshopFactuur(
+  _vorige: AfhandelStaat,
+  formData: FormData,
+): Promise<AfhandelStaat> {
+  const actor = await vereisDashboard();
+  vereis(magFactureren(actor.rol), "facturen versturen");
+
+  const factuurnummer = String(formData.get("factuurnummer") ?? "").trim();
+  if (!factuurnummer) return { fase: "fout", melding: "Geen factuur gekozen." };
+
+  const mail = await stuurWebshopFactuur(factuurnummer);
+  if (!mail.verstuurd) return { fase: "fout", melding: `Niet verstuurd: ${mail.reden}` };
+
+  const kopie = await stuurFactuurKopie(factuurnummer);
+  if (!kopie.verstuurd) {
+    console.error(`Kopie van factuur ${factuurnummer} niet verstuurd: ${kopie.reden}`);
+  }
+  return { fase: "klaar", melding: "Gemaild naar de klant." };
 }

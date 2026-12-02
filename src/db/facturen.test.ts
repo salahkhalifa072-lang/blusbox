@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { maakTestDb } from "./testdb";
 import {
   FactuurGeweigerd,
+  factureerWebshopbestelling,
   factuurLijst,
   haalFactuur,
   koppelBetaalsessie,
@@ -149,5 +150,92 @@ describe("balieverkoop met factuur", () => {
     const lijst = await factuurLijst(100, db as any);
     expect(lijst.every((f) => f.factuurnummer)).toBe(true);
     expect(lijst.length).toBeGreaterThan(0);
+  });
+});
+
+describe("webshopbestelling achteraf factureren", () => {
+  // 2 × € 29,99 incl. 21% btw, zoals lib/bestelling.ts hem opslaat.
+  async function webshopOrder(
+    ordernummer: string,
+    extra: Partial<typeof orders.$inferInsert> = {},
+  ) {
+    const [product] = await db.select().from(products).where(eq(products.slug, "blusbox"));
+    const [order] = await db
+      .insert(orders)
+      .values({
+        ordernummer,
+        status: "betaald",
+        klantNaam: "Bert Kramer",
+        gastEmail: "bert@example.nl",
+        straat: "Dorpsweg",
+        huisnummer: "3",
+        postcode: "1234AB",
+        plaats: "Ergens",
+        subtotaalExclBtwCenten: 4958,
+        btwBedragCenten: 1040,
+        totaalInclBtwCenten: 5998,
+        ...extra,
+      })
+      .returning();
+    await db.insert(orderLines).values({
+      orderId: order.id,
+      productId: product.id,
+      aantal: 2,
+      stukprijsExclBtwCenten: 2479,
+      btwBedragCenten: 1040,
+    });
+    return order;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const h = () => db as any;
+
+  it("geeft een betaalde bestelling één factuurnummer uit de reeks", async () => {
+    await webshopOrder("BB-2026-900001");
+    const eerste = await factureerWebshopbestelling("BB-2026-900001", h());
+    const tweede = await factureerWebshopbestelling("BB-2026-900001", h());
+
+    expect(eerste.ok).toBe(true);
+    if (!eerste.ok || !tweede.ok) return;
+    expect(eerste.nieuw).toBe(true);
+    expect(eerste.factuurnummer).toMatch(/^F-\d{4}-\d{4}$/);
+    expect(tweede).toEqual({ ok: true, factuurnummer: eerste.factuurnummer, nieuw: false });
+
+    const factuur = await haalFactuur({ factuurnummer: eerste.factuurnummer }, h());
+    expect(factuur?.webshop).toBe(true);
+    expect(factuur?.email).toBe("bert@example.nl");
+    expect(factuur?.totalen.totaalInclBtwCenten).toBe(5998);
+    expect(factuur?.totalen.btwBedragCenten).toBe(1040);
+  });
+
+  it("weigert wat geen juiste factuur oplevert, zonder een nummer te verbruiken", async () => {
+    const jaar = new Date().getFullYear();
+    const voor = await db.select({ n: orders.factuurnummer }).from(orders);
+    const hoogste = () =>
+      db
+        .select({ n: orders.factuurnummer })
+        .from(orders)
+        .then((r) => r.map((x) => x.n).filter((n): n is string => !!n && n.startsWith(`F-${jaar}`)).sort().at(-1));
+    const start = await hoogste();
+
+    await webshopOrder("BB-2026-900002", { status: "nieuw" });
+    await webshopOrder("BB-2026-900003", { btwVerlegd: true });
+    await webshopOrder("BB-2026-900004", { totaalInclBtwCenten: 6493, verzendkostenCenten: 495 });
+    await webshopOrder("BB-2026-900005", { postcode: null });
+    await webshopOrder("BB-2026-900006", { status: "terugbetaald" });
+
+    for (const nr of ["BB-2026-900002", "BB-2026-900003", "BB-2026-900004", "BB-2026-900005", "BB-2026-900006"]) {
+      const uitkomst = await factureerWebshopbestelling(nr, h());
+      expect(uitkomst.ok, nr).toBe(false);
+    }
+    expect(await hoogste()).toBe(start);
+    expect(voor.length).toBeGreaterThan(0);
+    expect((await factureerWebshopbestelling("BB-2026-999999", h())).ok).toBe(false);
+  });
+
+  it("factureert een balieverkoop niet nog een keer als webshop", async () => {
+    const balie = await maakBalieFactuur(invoer, h());
+    const uitkomst = await factureerWebshopbestelling(balie.ordernummer, h());
+    // Heeft al een factuur: die geldt, er komt geen tweede.
+    expect(uitkomst).toEqual({ ok: true, factuurnummer: balie.factuurnummer, nieuw: false });
   });
 });

@@ -13,8 +13,9 @@ import { formatteerNl } from "@/lib/levensduur";
 import { herkomstTekst, type Herkomst } from "@/lib/herkomst";
 import { Afhandelen } from "./afhandelen";
 import { vereisDashboard } from "@/lib/sessie";
-import { magBestellingVerwijderen } from "@/lib/rollen";
+import { magBestellingVerwijderen, magFactureren } from "@/lib/rollen";
 import { Bericht } from "./bericht";
+import { Factuur } from "./factuur";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function BestellingenPagina({
 
   const actor = await vereisDashboard();
   const magVerwijderen = magBestellingVerwijderen(actor.rol);
+  const factureren = magFactureren(actor.rol);
 
   const [bestellingen, aantallen, herkomsten] = await Promise.all([
     bestellingenLijst(200, { zoek, filter }),
@@ -160,6 +162,7 @@ export default async function BestellingenPagina({
               "Geplaatst",
               "Afhandeling",
               "Bericht",
+              ...(factureren ? ["Factuur"] : []),
             ]}
           >
             {bestellingen.map((b) => (
@@ -204,6 +207,16 @@ export default async function BestellingenPagina({
                 <Cel>
                   <Bericht ordernummer={b.ordernummer} email={b.email} />
                 </Cel>
+                {factureren ? (
+                  <Cel>
+                    <Factuur
+                      ordernummer={b.ordernummer}
+                      factuurnummer={b.factuurnummer}
+                      webshop={!b.balieverkoop && !b.deurverkoop}
+                      betaald={["betaald", "in_behandeling", "verzonden", "geleverd"].includes(b.status)}
+                    />
+                  </Cel>
+                ) : null}
               </Rij>
             ))}
           </Tabel>

@@ -127,6 +127,8 @@ export type FactuurGegevens = {
   totalen: FactuurTotalen;
   betaald: boolean;
   betaalUrl?: string;
+  /** Online besteld en verstuurd, in plaats van ter plaatse meegegeven */
+  webshop?: boolean;
 };
 
 /**
@@ -245,7 +247,10 @@ export async function maakFactuurPdf(f: FactuurGegevens): Promise<Uint8Array> {
     ["Factuurnummer", f.factuurnummer],
     ["Factuurdatum", formatteerNl(f.factuurdatum)],
     ["Leverdatum", formatteerNl(f.leverdatum)],
-    ["Vervaldatum", formatteerNl(vervaldatum(f.factuurdatum))],
+    // Een webshopbestelling is bij het afrekenen al betaald: geen termijn.
+    ...(f.webshop
+      ? []
+      : ([["Vervaldatum", formatteerNl(vervaldatum(f.factuurdatum))]] as [string, string][])),
     ["Bestelnummer", f.ordernummer],
   ];
 
@@ -365,7 +370,9 @@ export async function maakFactuurPdf(f: FactuurGegevens): Promise<Uint8Array> {
 
   y -= 10;
   alinea(
-    "Aankoop ter plaatse; het product is bij aankoop meegegeven. Garantie volgens onze algemene voorwaarden.",
+    f.webshop
+      ? `Besteld en betaald via blusbox.nl (bestelling ${f.ordernummer}). Garantie en bedenktijd volgens onze algemene voorwaarden.`
+      : "Aankoop ter plaatse; het product is bij aankoop meegegeven. Garantie volgens onze algemene voorwaarden.",
     { kleur: grijs },
   );
 

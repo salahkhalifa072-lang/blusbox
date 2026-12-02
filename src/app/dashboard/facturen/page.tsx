@@ -40,7 +40,8 @@ export default async function FacturenPagina() {
           Voor een verkoop aan de balie: de klant heeft de module al en betaalt
           achteraf. De factuur gaat als pdf vanaf info@blusbox.nl, met een
           betaallink (iDEAL, kaart). Zodra er betaald is krijg je een mail en
-          staat de factuur hieronder op geleverd.
+          staat de factuur hieronder op geleverd. Vraagt een webshopklant om
+          een btw-factuur, maak die dan bij Bestellingen (kolom Factuur).
         </p>
       </div>
 

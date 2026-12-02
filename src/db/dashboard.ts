@@ -181,6 +181,7 @@ export async function bestellingenLijst(
       balieverkoop: orders.balieverkoop,
       deurverkoop: sql<boolean>`${orders.verkoperId} is not null`,
       herkomst: orders.herkomst,
+      factuurnummer: orders.factuurnummer,
     })
     .from(orders)
     .where(and(...voorwaarden))
