@@ -6,17 +6,23 @@
  * de Dienstenwet). Ze op vijf plekken overtypen is precies hoe ze uit de
  * pas gaan lopen zodra er één verandert.
  *
- * Bewust geen vestigingsadres: de klant wil dat niet publiceren. Dat mag,
- * zolang er een werkende manier is om contact op te nemen en het adres bij
- * een herroeping wél bekend wordt — daarom staat het retouradres in de
- * bevestiging die iemand krijgt nadat hij zijn retour aanmeldt.
+ * De officiële naam staat er zoals op het KvK-uittreksel: Meta verifieert
+ * het bedrijf door die naam op de site terug te vinden, en "ZWT" alleen
+ * werd afgewezen (december 2026).
+ *
+ * Bewust geen vestigingsadres: dat is bij de KvK afgeschermd en de
+ * eigenaar publiceert het niet. Dat mag, zolang er een werkende manier is
+ * om contact op te nemen en het adres bij een herroeping wél bekend wordt
+ * — daarom staat het retouradres in de bevestiging die iemand krijgt
+ * nadat hij zijn retour aanmeldt.
  */
 export const bedrijf = {
   /** Handelsnaam zoals de klant hem voert */
   naam: "Blusbox.nl",
   /** Volledige aanduiding voor juridische teksten */
-  volledig: "Blusbox.nl, een merk van ZWT",
-  moederbedrijf: "ZWT",
+  volledig: "Blusbox.nl, een merk van Zuidwest Techniek",
+  /** Officiële naam zoals op het KvK-uittreksel */
+  moederbedrijf: "Zuidwest Techniek",
   kvk: "86275437",
   btwId: "NL004221476B40",
   telefoon: "+31 6 49083671",
@@ -26,7 +32,7 @@ export const bedrijf = {
 } as const;
 
 /** Eén regel voor de footer. */
-export const bedrijfsregel = `${bedrijf.volledig} · KvK ${bedrijf.kvk} · Btw-id ${bedrijf.btwId}`;
+export const bedrijfsregel = `${bedrijf.naam} is een merk van ${bedrijf.moederbedrijf} · KvK ${bedrijf.kvk} · Btw-id ${bedrijf.btwId}`;
 
 /**
  * Afzend- en retouradres voor pakketten.
