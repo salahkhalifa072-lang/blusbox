@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { beantwoord, voegToe, type AntwoordStaat } from "./acties";
+import { beantwoord, voegReactieToe, voegToe, type AntwoordStaat } from "./acties";
 
 const LEEG: AntwoordStaat = { fase: "leeg" };
 const waarde = (s: AntwoordStaat, naam: string, standaard = "") =>
@@ -40,16 +40,22 @@ export function Antwoordformulier({
   id,
   email,
   onderwerp,
+  automatisch,
 }: {
   id: string;
   email: string;
   onderwerp: string;
+  /** Staat de koppeling met de mailbox aan, dan komen reacties vanzelf hier. */
+  automatisch: boolean;
 }) {
   const [staat, actie] = useActionState(beantwoord, LEEG);
   if (staat.fase === "klaar") {
     return (
       <p role="status" className="rounded-xl border border-antraciet/20 bg-kastwit-dim px-4 py-3 text-sm">
-        {staat.melding} Reageert de klant, dan komt dat in je mailbox van info@blusbox.nl.
+        {staat.melding}{" "}
+        {automatisch
+          ? "Reageert de klant, dan verschijnt dat hier in het gesprek en staat het weer bij Open."
+          : "Reageert de klant, dan komt dat in je mailbox van info@blusbox.nl; zet het hier met \u201cReactie van klant toevoegen\u201d."}
       </p>
     );
   }
@@ -57,7 +63,7 @@ export function Antwoordformulier({
     <form action={actie} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <p className="data text-xs text-staal-tekst">
-        Aan {email} · vanaf info@blusbox.nl · de vraag van de klant staat eronder
+        Aan {email} · vanaf info@blusbox.nl · het laatste bericht van de klant staat eronder
       </p>
       <label htmlFor="onderwerp" className="sr-only">Onderwerp</label>
       <input id="onderwerp" name="onderwerp" required defaultValue={waarde(staat, "onderwerp", `Re: ${onderwerp}`)} className={veld} />
@@ -74,6 +80,42 @@ export function Antwoordformulier({
       <Fout staat={staat} />
       <Knop tekst="Versturen" bezig="Versturen…" />
     </form>
+  );
+}
+
+/**
+ * Een reactie van de klant uit de mailbox in het gesprek plakken. Dicht
+ * zolang het niet nodig is: met de automatische koppeling komt dit vanzelf.
+ */
+export function Reactieformulier({ id }: { id: string }) {
+  const [staat, actie] = useActionState(voegReactieToe, LEEG);
+  return (
+    <details className="rounded-xl border border-railstaal/50 bg-kastwit px-4 py-3" open={staat.fase === "fout"}>
+      <summary className="cursor-pointer text-sm">Reactie van klant toevoegen</summary>
+      <form action={actie} className="mt-3 space-y-3">
+        <input type="hidden" name="id" value={id} />
+        <label className="block text-sm">
+          Reactie van de klant
+          <textarea
+            name="tekst"
+            required
+            rows={6}
+            defaultValue={waarde(staat, "tekst")}
+            placeholder="Plak hier wat de klant terugschreef."
+            className={`${veld} mt-1.5`}
+          />
+        </label>
+        <label className="block text-sm">
+          Ontvangen op <span className="text-staal-tekst">(leeg = nu)</span>
+          <input name="datum" type="datetime-local" defaultValue={waarde(staat, "datum")} className={`${veld} mt-1.5 max-w-xs`} />
+        </label>
+        <Fout staat={staat} />
+        {staat.fase === "klaar" ? (
+          <p role="status" className="text-sm text-staal-tekst">{staat.melding}</p>
+        ) : null}
+        <Knop tekst="Toevoegen aan gesprek" bezig="Toevoegen…" />
+      </form>
+    </details>
   );
 }
 

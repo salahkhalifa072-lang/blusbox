@@ -378,8 +378,20 @@ export async function stuurContactantwoord(opdracht: {
     onderwerp: opdracht.onderwerp,
     html,
     tekst,
-    antwoordNaar: bedrijf.email,
+    antwoordNaar: antwoordadresVoorGesprekken(),
   });
+}
+
+/**
+ * Waar de klant op antwoordt als hij op een antwoord uit Berichten
+ * reageert. Standaard info@blusbox.nl. Staat MAIL_ANTWOORD_ADRES, dan dat
+ * adres: een adres dat via MailerSend inbound routing binnenkomt, zodat de
+ * reactie in het gesprek in het dashboard verschijnt (en via de route ook
+ * als kopie in de mailbox).
+ */
+function antwoordadresVoorGesprekken(): string {
+  const adres = process.env.MAIL_ANTWOORD_ADRES?.trim();
+  return adres && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres) ? adres : bedrijf.email;
 }
 
 /**

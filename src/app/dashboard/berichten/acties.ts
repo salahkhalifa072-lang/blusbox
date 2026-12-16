@@ -8,6 +8,7 @@ import { stuurContactantwoord } from "@/lib/mail";
 import {
   contactberichtMetAntwoorden,
   legAntwoordVast,
+  legKlantreactieVast,
   slaContactberichtOp,
   zetContactStatus,
   type ContactStatus,
@@ -38,13 +39,20 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
 
   const gevonden = await contactberichtMetAntwoorden(id);
   if (!gevonden) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Bericht niet gevonden." };
-  const { bericht } = gevonden;
+  const { bericht, antwoorden } = gevonden;
+
+  // Onder het antwoord staat wat de klant het laatst schreef: na een
+  // reactie is dat die reactie, niet meer de eerste vraag.
+  const laatsteVanKlant = [...antwoorden].reverse().find((a) => a.richting === "in");
+  const origineel = laatsteVanKlant
+    ? { naam: bericht.naam, bericht: laatsteVanKlant.tekst, ontvangenOp: laatsteVanKlant.verstuurdOp }
+    : { naam: bericht.naam, bericht: bericht.bericht, ontvangenOp: bericht.ontvangenOp };
 
   const mail = await stuurContactantwoord({
     naar: bericht.email,
     onderwerp,
     tekst,
-    origineel: { naam: bericht.naam, bericht: bericht.bericht, ontvangenOp: bericht.ontvangenOp },
+    origineel,
   });
   if (!mail.verstuurd) return { fase: "fout", waarden: { onderwerp, tekst }, melding: `Niet verstuurd: ${mail.reden}` };
 
@@ -52,6 +60,38 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
   revalidatePath("/dashboard/berichten");
   revalidatePath(`/dashboard/berichten/${id}`);
   return { fase: "klaar", melding: `Verstuurd aan ${bericht.email}, vanaf info@blusbox.nl.` };
+}
+
+/**
+ * Een reactie van de klant zelf in het gesprek zetten, geplakt uit de
+ * mailbox. Voor als de automatische koppeling (nog) niet aan staat, of een
+ * reactie via een andere weg binnenkwam.
+ */
+export async function voegReactieToe(_: AntwoordStaat, formData: FormData): Promise<AntwoordStaat> {
+  await vereisDashboard();
+  const id = String(formData.get("id") ?? "");
+  const tekst = String(formData.get("tekst") ?? "").trim().slice(0, 10000);
+  const datum = String(formData.get("datum") ?? "");
+  if (tekst.length < 2) return { fase: "fout", waarden: { tekst, datum }, melding: "Plak eerst de reactie van de klant." };
+
+  const gevonden = await contactberichtMetAntwoorden(id);
+  if (!gevonden) return { fase: "fout", waarden: { tekst, datum }, melding: "Bericht niet gevonden." };
+
+  const ontvangenOp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(datum) ? new Date(`${datum}:00+01:00`) : new Date();
+  if (ontvangenOp.getTime() > Date.now() + 60_000) {
+    return { fase: "fout", waarden: { tekst, datum }, melding: "Die datum ligt in de toekomst." };
+  }
+
+  await legKlantreactieVast({
+    berichtId: id,
+    onderwerp: `Re: ${gevonden.bericht.onderwerp}`,
+    tekst,
+    van: gevonden.bericht.email,
+    ontvangenOp,
+  });
+  revalidatePath("/dashboard/berichten");
+  revalidatePath(`/dashboard/berichten/${id}`);
+  return { fase: "klaar", melding: "Reactie toegevoegd." };
 }
 
 export async function zetStatus(formData: FormData): Promise<void> {

@@ -646,11 +646,19 @@ export const contactberichten = pgTable(
     ontvangenOp: timestamp("ontvangen_op", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * Wanneer de klant voor het laatst reageerde op ons antwoord. Zet het
+     * gesprek in de lijst weer bovenaan; leeg zolang er geen reactie is.
+     */
+    laatsteReactieOp: timestamp("laatste_reactie_op", { withTimezone: true }),
   },
   (t) => [index("contactberichten_status_ontvangen").on(t.status, t.ontvangenOp)],
 );
 
-/** Wat er vanuit het beheer op een contactbericht is teruggestuurd. */
+/**
+ * Het vervolg van een gesprek: wat er vanuit het beheer is teruggestuurd
+ * (richting "uit") en wat de klant daarop weer schreef (richting "in").
+ */
 export const contactantwoorden = pgTable("contactantwoorden", {
   id: uuid("id").primaryKey().defaultRandom(),
   berichtId: uuid("bericht_id")
@@ -658,11 +666,18 @@ export const contactantwoorden = pgTable("contactantwoorden", {
     .references(() => contactberichten.id, { onDelete: "cascade" }),
   onderwerp: text("onderwerp").notNull(),
   tekst: text("tekst").notNull(),
-  /** E-mailadres van de beheerder die het verstuurde. */
+  /** Bij "uit" de beheerder die het verstuurde, bij "in" het adres van de klant. */
   verstuurdDoor: text("verstuurd_door").notNull(),
   verstuurdOp: timestamp("verstuurd_op", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  /** uit = antwoord van Blusbox, in = reactie van de klant */
+  richting: text("richting").notNull().default("uit"),
+  /**
+   * Kenmerk van de inkomende mail bij de mailprovider. Een webhook kan
+   * dezelfde mail twee keer afleveren; dit houdt hem enkel.
+   */
+  externId: text("extern_id").unique(),
 });
 
 /* ------------------------------------------------- toestemmingstellers */

@@ -44,7 +44,8 @@ export default async function BerichtenPagina({
           <h1 className="font-display text-2xl max-lg:sr-only sm:text-3xl">Berichten</h1>
           <p className="mt-2 max-w-prose text-sm text-staal-tekst">
             Vragen via het contactformulier. Je antwoord gaat vanaf
-            info@blusbox.nl; reageert de klant daarop, dan komt dat in die mailbox.
+            info@blusbox.nl. Reageert de klant, dan komt die reactie in hetzelfde
+            gesprek en staat het weer bij Open.
           </p>
         </div>
         <Link
@@ -83,6 +84,7 @@ export default async function BerichtenPagina({
           <ul className="divide-y divide-railstaal/40">
             {berichten.map((b) => {
               const ongelezen = b.status === "nieuw" && !b.gelezenOp;
+              const nieuweReactie = b.status === "nieuw" && b.laatsteReactieOp !== null;
               return (
                 <li key={b.id}>
                   <Link
@@ -99,10 +101,13 @@ export default async function BerichtenPagina({
                           {b.naam}
                           {ongelezen ? <span className="sr-only"> (ongelezen)</span> : null}
                         </span>
-                        <span className="data text-xs text-staal-tekst">{tijd.format(b.ontvangenOp)}</span>
+                        <span className="data text-xs text-staal-tekst">
+                          {nieuweReactie ? "reactie · " : ""}
+                          {tijd.format(b.laatsteReactieOp ?? b.ontvangenOp)}
+                        </span>
                       </span>
                       <span className="block text-sm">{b.onderwerp}</span>
-                      <span className="block truncate text-sm text-staal-tekst">{b.bericht}</span>
+                      <span className="block truncate text-sm text-staal-tekst">{b.laatsteReactie ?? b.bericht}</span>
                     </span>
                   </Link>
                 </li>

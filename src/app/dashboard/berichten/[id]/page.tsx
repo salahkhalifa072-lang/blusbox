@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contactberichtMetAntwoorden, markeerGelezen } from "@/db/contact";
-import { Antwoordformulier } from "../formulieren";
+import { Antwoordformulier, Reactieformulier } from "../formulieren";
 import { zetStatus } from "../acties";
 
 export const metadata: Metadata = {
@@ -42,6 +42,9 @@ export default async function BerichtPagina({ params }: { params: Promise<{ id: 
   if (!gevonden) notFound();
   const { bericht, antwoorden } = gevonden;
   if (!bericht.gelezenOp) await markeerGelezen(id);
+  const laatste = antwoorden.at(-1);
+  const aantalReacties = antwoorden.filter((a) => a.richting === "in").length;
+  const automatisch = Boolean(process.env.MAILERSEND_INBOUND_SECRET && process.env.MAIL_ANTWOORD_ADRES);
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -52,7 +55,11 @@ export default async function BerichtPagina({ params }: { params: Promise<{ id: 
       <article className="rounded-2xl border border-railstaal/50 bg-kastwit p-5 sm:p-6">
         <p className="data text-xs uppercase tracking-widest text-staal-tekst">
           {bericht.onderwerp}
-          {bericht.bron === "handmatig" ? " · overgenomen uit mail" : " · via contactformulier"}
+          {bericht.bron === "handmatig"
+            ? " · overgenomen uit mail"
+            : bericht.bron === "mail"
+              ? " · binnengekomen per mail"
+              : " · via contactformulier"}
         </p>
         <h1 className="font-display mt-2 text-2xl">{bericht.naam}</h1>
         <p className="data mt-1 text-sm">
@@ -64,19 +71,43 @@ export default async function BerichtPagina({ params }: { params: Promise<{ id: 
         <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed">{bericht.bericht}</p>
       </article>
 
-      {antwoorden.map((a) => (
-        <article key={a.id} className="ml-6 rounded-2xl border border-antraciet/15 bg-kastwit-dim p-5 sm:ml-10">
-          <p className="data text-xs text-staal-tekst">
-            Antwoord · {tijd.format(a.verstuurdOp)} · door {a.verstuurdDoor}
-          </p>
-          <p className="mt-1 text-sm font-medium">{a.onderwerp}</p>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{a.tekst}</p>
-        </article>
-      ))}
+      {antwoorden.map((a) =>
+        a.richting === "in" ? (
+          <article key={a.id} className="rounded-2xl border border-railstaal/50 bg-kastwit p-5 sm:mr-10">
+            <p className="data text-xs text-staal-tekst">
+              Reactie van {bericht.naam} · {tijd.format(a.verstuurdOp)}
+            </p>
+            <p className="mt-1 text-sm font-medium">{a.onderwerp}</p>
+            <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{a.tekst}</p>
+          </article>
+        ) : (
+          <article key={a.id} className="ml-6 rounded-2xl border border-antraciet/15 bg-kastwit-dim p-5 sm:ml-10">
+            <p className="data text-xs text-staal-tekst">
+              Antwoord · {tijd.format(a.verstuurdOp)} · door {a.verstuurdDoor}
+            </p>
+            <p className="mt-1 text-sm font-medium">{a.onderwerp}</p>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{a.tekst}</p>
+          </article>
+        ),
+      )}
+
+      <Reactieformulier key={`r-${aantalReacties}`} id={bericht.id} />
 
       <section className="space-y-3">
-        <h2 className="font-medium">{antwoorden.length > 0 ? "Nog een antwoord sturen" : "Beantwoorden"}</h2>
-        <Antwoordformulier id={bericht.id} email={bericht.email} onderwerp={bericht.onderwerp} />
+        <h2 className="font-medium">
+          {laatste?.richting === "in"
+            ? "Reageren"
+            : antwoorden.length > 0
+              ? "Nog een antwoord sturen"
+              : "Beantwoorden"}
+        </h2>
+        <Antwoordformulier
+          key={`a-${aantalReacties}`}
+          id={bericht.id}
+          email={bericht.email}
+          onderwerp={bericht.onderwerp}
+          automatisch={automatisch}
+        />
       </section>
 
       <div className="flex flex-wrap gap-2 border-t border-railstaal/40 pt-6">
