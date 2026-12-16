@@ -145,6 +145,23 @@ export function Afhandelen({
             className="data w-28 rounded-[var(--radius-control)] border border-railstaal bg-kastwit px-2 py-1 text-xs"
           />
           <Knop label="Verzonden" />
+          <details className="w-full text-xs">
+            <summary className="data cursor-pointer text-staal-tekst">achteraf bijwerken</summary>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1">
+                <input type="checkbox" name="zonderMail" />
+                geen mail aan klant
+              </label>
+              <label className="flex items-center gap-1">
+                verzonden op
+                <input
+                  type="date"
+                  name="verzondenOp"
+                  className="data rounded-[var(--radius-control)] border border-railstaal bg-kastwit px-1.5 py-0.5 text-xs"
+                />
+              </label>
+            </div>
+          </details>
         </form>
       ) : !geleverd ? (
         <form action={bezorgActie}>

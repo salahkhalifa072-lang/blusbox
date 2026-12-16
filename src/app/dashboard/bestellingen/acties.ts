@@ -36,6 +36,19 @@ export type AfhandelStaat =
   | { fase: "fout"; melding: string }
   | { fase: "klaar"; melding: string };
 
+/**
+ * "2026-12-03" uit het datumveld naar een tijdstip midden op die dag
+ * (Nederlandse tijd), zodat de datum in elke weergave dezelfde dag blijft.
+ * Een datum in de toekomst of onleesbare invoer geeft null.
+ */
+function verzenddatum(tekst: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tekst)) return null;
+  const datum = new Date(`${tekst}T12:00:00+01:00`);
+  if (Number.isNaN(datum.getTime())) return null;
+  if (datum.getTime() > Date.now() + 24 * 60 * 60 * 1000) return null;
+  return datum;
+}
+
 export async function markeerVerzonden(
   _vorige: AfhandelStaat,
   formData: FormData,
@@ -44,7 +57,16 @@ export async function markeerVerzonden(
 
   const ordernummer = String(formData.get("ordernummer") ?? "").trim();
   const track = String(formData.get("trackAndTrace") ?? "").trim();
+  // Achteraf bijwerken: een pakket dat al dagen onderweg of bezorgd is,
+  // hoeft de klant niet alsnog een verzendmail te geven.
+  const zonderMail = formData.get("zonderMail") === "on";
+  const datumTekst = String(formData.get("verzondenOp") ?? "").trim();
   if (!ordernummer) return { fase: "fout", melding: "Geen bestelling gekozen." };
+
+  const verzondenOp = datumTekst ? verzenddatum(datumTekst) : new Date();
+  if (!verzondenOp) {
+    return { fase: "fout", melding: "Ongeldige verzenddatum (niet in de toekomst)." };
+  }
 
   const [order] = await db
     .select({ status: orders.status, verzondenOp: orders.verzondenOp })
@@ -67,15 +89,19 @@ export async function markeerVerzonden(
     .update(orders)
     .set({
       status: "verzonden",
-      verzondenOp: new Date(),
+      verzondenOp,
       trackAndTrace: track || null,
     })
     .where(eq(orders.ordernummer, ordernummer));
 
-  const mail = await stuurVerzendbericht(ordernummer);
-
   revalidatePath("/dashboard/bestellingen");
   revalidatePath("/dashboard");
+
+  if (zonderMail) {
+    return { fase: "klaar", melding: `${ordernummer} staat op verzonden, zonder mail aan de klant.` };
+  }
+
+  const mail = await stuurVerzendbericht(ordernummer);
 
   return {
     fase: "klaar",
