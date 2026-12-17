@@ -24,10 +24,19 @@ import {
  * wordt, anders blijft MailerSend het drie dagen opnieuw proberen.
  */
 export async function POST(request: Request) {
+  const body = await request.text();
+
+  // MailerSend stuurt bij het opslaan van de route een testaanroep, en
+  // slaat alleen op als die slaagt. Die aanroep doet hier niets, dus mag
+  // hij ook slagen vóór het geheim in Vercel staat (dat geheim krijg je
+  // pas na het opslaan).
+  if (/^\s*\{\s*"type"\s*:\s*"webhook\.test"/.test(body)) {
+    return NextResponse.json({ ok: true, test: true });
+  }
+
   const geheim = process.env.MAILERSEND_INBOUND_SECRET ?? "";
   if (!geheim) return NextResponse.json({ ok: false, reden: "niet ingesteld" }, { status: 503 });
 
-  const body = await request.text();
   if (!handtekeningKlopt(body, request.headers.get("signature"), geheim)) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
