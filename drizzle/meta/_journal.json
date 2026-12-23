@@ -134,6 +134,13 @@
       "when": 1797461014359,
       "tag": "0018_gesprekken",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798063867648,
+      "tag": "0019_bijlagen_bij_antwoord",
+      "breakpoints": true
     }
   ]
 }

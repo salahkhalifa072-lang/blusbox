@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { contactberichtMetAntwoorden, markeerGelezen } from "@/db/contact";
 import { Antwoordformulier, Reactieformulier } from "../formulieren";
 import { zetStatus } from "../acties";
+import { leesbareGrootte } from "@/lib/bijlagen";
 
 export const metadata: Metadata = {
   title: "Bericht",
@@ -87,6 +88,15 @@ export default async function BerichtPagina({ params }: { params: Promise<{ id: 
             </p>
             <p className="mt-1 text-sm font-medium">{a.onderwerp}</p>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{a.tekst}</p>
+            {a.bijlagen?.length ? (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label="Meegestuurde bijlagen">
+                {a.bijlagen.map((b, i) => (
+                  <li key={i} className="data rounded-full border border-antraciet/20 bg-kastwit px-3 py-1 text-xs">
+                    Bijlage: {b.naam} · {leesbareGrootte(b.grootte)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </article>
         ),
       )}

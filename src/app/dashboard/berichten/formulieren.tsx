@@ -1,7 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
+import {
+  BIJLAGEN_ACCEPT,
+  BIJLAGEN_MAX_AANTAL,
+  BIJLAGEN_MAX_BYTES,
+  leesbareGrootte,
+} from "@/lib/bijlagen";
 import { beantwoord, voegReactieToe, voegToe, type AntwoordStaat } from "./acties";
 
 const LEEG: AntwoordStaat = { fase: "leeg" };
@@ -32,9 +38,27 @@ function Fout({ staat }: { staat: AntwoordStaat }) {
   );
 }
 
+/** Wat de browser al kan zeggen, zodat je niet hoeft te wachten op een upload die toch geweigerd wordt. De server controleert alles opnieuw. */
+function bijlagenProbleem(bestanden: File[]): string | null {
+  if (bestanden.length > BIJLAGEN_MAX_AANTAL) return `Maximaal ${BIJLAGEN_MAX_AANTAL} bijlagen per antwoord.`;
+  const fout = bestanden.find((b) => !/\.(pdf|jpe?g|png)$/i.test(b.name));
+  if (fout) return `"${fout.name}" is geen PDF, JPG of PNG.`;
+  const leeg = bestanden.find((b) => b.size === 0);
+  if (leeg) return `"${leeg.name}" is leeg.`;
+  const totaal = bestanden.reduce((s, b) => s + b.size, 0);
+  if (totaal > BIJLAGEN_MAX_BYTES) {
+    return `Samen ${leesbareGrootte(totaal)}; maximaal ${leesbareGrootte(BIJLAGEN_MAX_BYTES)}.`;
+  }
+  return null;
+}
+
 /**
  * Na versturen verdwijnt het formulier: blijft de tekst met de knop staan,
  * dan is één klik genoeg om hetzelfde antwoord twee keer te sturen.
+ *
+ * Het formulier wordt zelf verstuurd in plaats van via `action`: React
+ * leegt een formulier na elke actie, en bij een fout zou je dan ook alle
+ * gekozen bijlagen opnieuw moeten zoeken.
  */
 export function Antwoordformulier({
   id,
@@ -48,7 +72,12 @@ export function Antwoordformulier({
   /** Staat de koppeling met de mailbox aan, dan komen reacties vanzelf hier. */
   automatisch: boolean;
 }) {
-  const [staat, actie] = useActionState(beantwoord, LEEG);
+  const [staat, actie, bezig] = useActionState(beantwoord, LEEG);
+  const [bestanden, zetBestanden] = useState<File[]>([]);
+  const kiezer = useRef<HTMLInputElement>(null);
+  const probleem = bijlagenProbleem(bestanden);
+  const totaal = bestanden.reduce((s, b) => s + b.size, 0);
+
   if (staat.fase === "klaar") {
     return (
       <p role="status" className="rounded-xl border border-antraciet/20 bg-kastwit-dim px-4 py-3 text-sm">
@@ -59,8 +88,29 @@ export function Antwoordformulier({
       </p>
     );
   }
+
+  function voegBestandenToe(lijst: FileList | null) {
+    if (!lijst?.length) return;
+    const nieuw = Array.from(lijst);
+    // Hetzelfde bestand twee keer kiezen voegt het niet dubbel toe.
+    zetBestanden((oud) => [
+      ...oud,
+      ...nieuw.filter((n) => !oud.some((o) => o.name === n.name && o.size === n.size && o.lastModified === n.lastModified)),
+    ]);
+    if (kiezer.current) kiezer.current.value = "";
+  }
+
+  function verstuur(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (bezig || probleem) return;
+    const formData = new FormData(e.currentTarget);
+    formData.delete("bijlagen");
+    for (const b of bestanden) formData.append("bijlagen", b, b.name);
+    startTransition(() => actie(formData));
+  }
+
   return (
-    <form action={actie} className="space-y-3">
+    <form onSubmit={verstuur} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <p className="data text-xs text-staal-tekst">
         Aan {email} · vanaf info@blusbox.nl · het laatste bericht van de klant staat eronder
@@ -77,8 +127,59 @@ export function Antwoordformulier({
         placeholder="Typ hier je antwoord. Een lege regel begint een nieuwe alinea."
         className={veld}
       />
+
+      <div className="rounded-xl border border-dashed border-railstaal px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="cursor-pointer rounded-full border border-antraciet/30 px-4 py-2 text-xs hover:bg-antraciet hover:text-kastwit">
+            Document bijvoegen
+            <input
+              ref={kiezer}
+              type="file"
+              multiple
+              accept={BIJLAGEN_ACCEPT}
+              onChange={(e) => voegBestandenToe(e.currentTarget.files)}
+              className="sr-only"
+            />
+          </label>
+          <span className="data text-xs text-staal-tekst">
+            PDF, JPG of PNG · max. {BIJLAGEN_MAX_AANTAL} · samen max. {leesbareGrootte(BIJLAGEN_MAX_BYTES)}
+          </span>
+        </div>
+        {bestanden.length > 0 ? (
+          <ul className="mt-3 space-y-1.5">
+            {bestanden.map((b, i) => (
+              <li key={`${b.name}-${b.size}-${b.lastModified}`} className="flex items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate">
+                  {b.name} <span className="data text-xs text-staal-tekst">· {leesbareGrootte(b.size)}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => zetBestanden((oud) => oud.filter((_, j) => j !== i))}
+                  className="shrink-0 text-xs text-staal-tekst underline underline-offset-4 hover:text-antraciet"
+                  aria-label={`${b.name} weghalen`}
+                >
+                  Weghalen
+                </button>
+              </li>
+            ))}
+            {bestanden.length > 1 ? (
+              <li className="data text-xs text-staal-tekst">Samen {leesbareGrootte(totaal)}</li>
+            ) : null}
+          </ul>
+        ) : null}
+        {probleem ? (
+          <p role="alert" className="mt-2 text-sm text-blusrood-op-licht">{probleem}</p>
+        ) : null}
+      </div>
+
       <Fout staat={staat} />
-      <Knop tekst="Versturen" bezig="Versturen…" />
+      <button
+        type="submit"
+        disabled={bezig || Boolean(probleem)}
+        className="rounded-full bg-antraciet px-5 py-2.5 text-sm text-kastwit transition-opacity hover:opacity-85 disabled:opacity-60"
+      >
+        {bezig ? (bestanden.length ? "Versturen met bijlagen…" : "Versturen…") : "Versturen"}
+      </button>
     </form>
   );
 }

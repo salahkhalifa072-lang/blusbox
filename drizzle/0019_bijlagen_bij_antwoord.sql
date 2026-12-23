@@ -1,0 +1,1 @@
+ALTER TABLE "contactantwoorden" ADD COLUMN "bijlagen" jsonb DEFAULT '[]'::jsonb NOT NULL;

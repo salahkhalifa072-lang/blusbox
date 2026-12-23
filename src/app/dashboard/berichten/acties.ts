@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { geldigEmail } from "@/lib/adres";
 import { vereisDashboard } from "@/lib/sessie";
 import { stuurContactantwoord } from "@/lib/mail";
+import { controleerBijlagen } from "@/lib/bijlagen";
 import {
   contactberichtMetAntwoorden,
   legAntwoordVast,
@@ -37,6 +38,12 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
   if (!onderwerp) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Vul een onderwerp in." };
   if (tekst.length < 5) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Schrijf eerst je antwoord." };
 
+  // Pas na de inlogcontrole hierboven: wie geen beheerder is, laat niets
+  // inlezen.
+  const gecontroleerd = await controleerBijlagen(formData.getAll("bijlagen"));
+  if (!gecontroleerd.ok) return { fase: "fout", waarden: { onderwerp, tekst }, melding: gecontroleerd.melding };
+  const bijlagen = gecontroleerd.bijlagen;
+
   const gevonden = await contactberichtMetAntwoorden(id);
   if (!gevonden) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Bericht niet gevonden." };
   const { bericht, antwoorden } = gevonden;
@@ -53,13 +60,22 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
     onderwerp,
     tekst,
     origineel,
+    bijlagen: bijlagen.map((b) => ({ filename: b.filename, content: b.content })),
   });
   if (!mail.verstuurd) return { fase: "fout", waarden: { onderwerp, tekst }, melding: `Niet verstuurd: ${mail.reden}` };
 
-  await legAntwoordVast({ berichtId: id, onderwerp, tekst, verstuurdDoor: actor.email });
+  await legAntwoordVast({
+    berichtId: id,
+    onderwerp,
+    tekst,
+    verstuurdDoor: actor.email,
+    bijlagen: bijlagen.map((b) => ({ naam: b.filename, grootte: b.grootte })),
+  });
   revalidatePath("/dashboard/berichten");
   revalidatePath(`/dashboard/berichten/${id}`);
-  return { fase: "klaar", melding: `Verstuurd aan ${bericht.email}, vanaf info@blusbox.nl.` };
+  const met =
+    bijlagen.length === 0 ? "" : bijlagen.length === 1 ? " met 1 bijlage" : ` met ${bijlagen.length} bijlagen`;
+  return { fase: "klaar", melding: `Verstuurd aan ${bericht.email}${met}, vanaf info@blusbox.nl.` };
 }
 
 /**

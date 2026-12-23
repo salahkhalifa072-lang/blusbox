@@ -678,6 +678,11 @@ export const contactantwoorden = pgTable("contactantwoorden", {
    * dezelfde mail twee keer afleveren; dit houdt hem enkel.
    */
   externId: text("extern_id").unique(),
+  /**
+   * Bijlagen die met een antwoord meegingen: alleen naam en grootte. De
+   * bestanden zelf worden niet bewaard.
+   */
+  bijlagen: jsonb("bijlagen").$type<{ naam: string; grootte: number }[]>().notNull().default([]),
 });
 
 /* ------------------------------------------------- toestemmingstellers */

@@ -22,6 +22,17 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
   /**
+   * Bijlagen bij een antwoord in Berichten gaan via een server action.
+   * Standaard laat Next daar 1 MB door; een testrapport is al snel groter.
+   * 4,5 MB is ook wat Vercel per verzoek aanneemt, dus hoger heeft geen
+   * zin. De bijlagen zelf mogen samen 4 MB zijn (src/lib/bijlagen.ts); de
+   * rest is ruimte voor de tekst.
+   */
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
+
+  /**
    * No host redirect here on purpose.
    *
    * An earlier version redirected www to the apex. Vercel was configured

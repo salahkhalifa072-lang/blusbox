@@ -130,9 +130,12 @@ export async function legAntwoordVast(antwoord: {
   onderwerp: string;
   tekst: string;
   verstuurdDoor: string;
+  bijlagen?: { naam: string; grootte: number }[];
 }, handle?: Handle): Promise<void> {
   const h = handle ?? (await appDb());
-  await h.insert(contactantwoorden).values({ ...antwoord, richting: "uit" });
+  await h
+    .insert(contactantwoorden)
+    .values({ ...antwoord, bijlagen: antwoord.bijlagen ?? [], richting: "uit" });
   await h
     .update(contactberichten)
     .set({ status: "beantwoord", gelezenOp: new Date() })

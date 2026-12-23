@@ -23,6 +23,7 @@ import {
   MailNietGeconfigureerd,
   mailBeschikbaar,
   verstuurMail,
+  type Bijlage,
   type MailResultaat,
 } from "./mailtransport";
 
@@ -340,6 +341,8 @@ export async function stuurContactantwoord(opdracht: {
   onderwerp: string;
   tekst: string;
   origineel: { naam: string; bericht: string; ontvangenOp: Date };
+  /** Al gecontroleerd door controleerBijlagen */
+  bijlagen?: Bijlage[];
 }): Promise<MailResultaat> {
   if (!mailBeschikbaar()) {
     return { verstuurd: false, reden: "MAILERSEND_API_TOKEN ontbreekt" };
@@ -379,6 +382,7 @@ export async function stuurContactantwoord(opdracht: {
     html,
     tekst,
     antwoordNaar: antwoordadresVoorGesprekken(),
+    bijlagen: opdracht.bijlagen,
   });
 }
 
