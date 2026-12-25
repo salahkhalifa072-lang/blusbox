@@ -107,7 +107,7 @@ describe("controleerBijlagen", () => {
       },
     };
     const r = await controleerBijlagen([groot]);
-    expect(r).toEqual({ ok: false, melding: expect.stringContaining("maximaal 4,0 MB") });
+    expect(r).toEqual({ ok: false, melding: expect.stringContaining("maximaal 15,0 MB") });
     expect(gelezen).toBe(false);
   });
 

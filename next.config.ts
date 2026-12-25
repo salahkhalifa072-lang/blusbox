@@ -22,11 +22,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
   /**
-   * Bijlagen bij een antwoord in Berichten gaan via een server action.
-   * Standaard laat Next daar 1 MB door; een testrapport is al snel groter.
-   * 4,5 MB is ook wat Vercel per verzoek aanneemt, dus hoger heeft geen
-   * zin. De bijlagen zelf mogen samen 4 MB zijn (src/lib/bijlagen.ts); de
-   * rest is ruimte voor de tekst.
+   * Bijlagen bij een antwoord in Berichten gaan in stukken van 3 MB via een
+   * server action (src/lib/bijlagen.ts). Standaard laat Next daar 1 MB
+   * door. 4,5 MB is wat Vercel per verzoek aanneemt, dus hoger heeft geen
+   * zin; de rest boven 3 MB is ruimte voor de verpakking van het verzoek.
    */
   experimental: {
     serverActions: { bodySizeLimit: "4.5mb" },

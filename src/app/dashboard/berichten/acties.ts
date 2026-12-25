@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { geldigEmail } from "@/lib/adres";
 import { vereisDashboard } from "@/lib/sessie";
 import { stuurContactantwoord } from "@/lib/mail";
-import { controleerBijlagen } from "@/lib/bijlagen";
+import { BIJLAGEN_MAX_AANTAL, controleerBijlagen } from "@/lib/bijlagen";
+import { wisUploads, zetUploadsInElkaar } from "@/db/bijlage-uploads";
 import {
   contactberichtMetAntwoorden,
   legAntwoordVast,
@@ -22,6 +23,8 @@ export type AntwoordStaat =
       melding: string;
       /** Wat er getypt was: React leegt het formulier na elke verzending. */
       waarden?: Record<string, string>;
+      /** De geüploade bijlagen zijn weg: de browser moet ze opnieuw sturen. */
+      opnieuwUploaden?: boolean;
     }
   | { fase: "klaar"; melding: string };
 
@@ -38,10 +41,27 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
   if (!onderwerp) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Vul een onderwerp in." };
   if (tekst.length < 5) return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Schrijf eerst je antwoord." };
 
-  // Pas na de inlogcontrole hierboven: wie geen beheerder is, laat niets
-  // inlezen.
-  const gecontroleerd = await controleerBijlagen(formData.getAll("bijlagen"));
-  if (!gecontroleerd.ok) return { fase: "fout", waarden: { onderwerp, tekst }, melding: gecontroleerd.melding };
+  // De bijlagen zijn vooraf in stukken geüpload (bijlage-acties.ts); hier
+  // komen alleen de id's binnen. Ophalen kan alleen wat deze beheerder zelf
+  // uploadde.
+  const ids = [...new Set(formData.getAll("bijlageIds").map(String))];
+  if (ids.length > BIJLAGEN_MAX_AANTAL || ids.some((i) => !/^[0-9a-f-]{36}$/i.test(i))) {
+    return { fase: "fout", waarden: { onderwerp, tekst }, melding: "Ongeldige bijlagen.", opnieuwUploaden: true };
+  }
+  const opgehaald = await zetUploadsInElkaar(ids, actor.id);
+  if (!opgehaald.ok) return { fase: "fout", waarden: { onderwerp, tekst }, melding: opgehaald.melding, opnieuwUploaden: true };
+  // Opnieuw volledig controleren: soort, grootte en naam, nu het hele bestand er is.
+  const gecontroleerd = await controleerBijlagen(
+    opgehaald.bestanden.map((b) => ({
+      name: b.naam,
+      size: b.bytes.byteLength,
+      arrayBuffer: async () => b.bytes.slice().buffer,
+    })),
+  );
+  if (!gecontroleerd.ok) {
+    await wisUploads(ids, actor.id);
+    return { fase: "fout", waarden: { onderwerp, tekst }, melding: gecontroleerd.melding, opnieuwUploaden: true };
+  }
   const bijlagen = gecontroleerd.bijlagen;
 
   const gevonden = await contactberichtMetAntwoorden(id);
@@ -71,6 +91,8 @@ export async function beantwoord(_: AntwoordStaat, formData: FormData): Promise<
     verstuurdDoor: actor.email,
     bijlagen: bijlagen.map((b) => ({ naam: b.filename, grootte: b.grootte })),
   });
+  // Verstuurd: de bestanden hoeven nergens meer te staan.
+  await wisUploads(ids, actor.id);
   revalidatePath("/dashboard/berichten");
   revalidatePath(`/dashboard/berichten/${id}`);
   const met =

@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -684,6 +685,48 @@ export const contactantwoorden = pgTable("contactantwoorden", {
    */
   bijlagen: jsonb("bijlagen").$type<{ naam: string; grootte: number }[]>().notNull().default([]),
 });
+
+/* ------------------------------------------- bijlagen in uploadstukken */
+
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+/**
+ * Bijlagen voor een antwoord in Berichten, tijdelijk.
+ *
+ * Vercel neemt per verzoek maximaal 4,5 MB aan. Grotere documenten stuurt
+ * de browser daarom in stukken; die staan hier tot de mail weg is en worden
+ * dan gewist. Wat blijft hangen (venster dicht, mail mislukt) ruimt de
+ * volgende upload na 24 uur op. Nooit een openbare link: alleen de
+ * beheerder die het uploadde, kan het als bijlage versturen.
+ */
+export const bijlageUploads = pgTable(
+  "bijlage_uploads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gebruikerId: text("gebruiker_id").notNull(),
+    naam: text("naam").notNull(),
+    /** Opgegeven bij de start; bij versturen moet het precies kloppen. */
+    grootte: integer("grootte").notNull(),
+    aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bijlage_uploads_gebruiker_idx").on(t.gebruikerId, t.aangemaaktOp)],
+);
+
+export const bijlageStukken = pgTable(
+  "bijlage_stukken",
+  {
+    uploadId: uuid("upload_id")
+      .notNull()
+      .references(() => bijlageUploads.id, { onDelete: "cascade" }),
+    volgnummer: integer("volgnummer").notNull(),
+    inhoud: bytea("inhoud").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.uploadId, t.volgnummer] })],
+);
 
 /* ------------------------------------------------- toestemmingstellers */
 

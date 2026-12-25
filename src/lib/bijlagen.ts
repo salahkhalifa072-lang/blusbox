@@ -11,9 +11,23 @@
  * "rapport.pdf" heet, komt hier niet door.
  */
 
-/** Samen niet meer dan dit. Vercel neemt geen verzoeken boven 4,5 MB aan. */
-export const BIJLAGEN_MAX_BYTES = 4 * 1024 * 1024;
-export const BIJLAGEN_MAX_AANTAL = 5;
+/**
+ * Samen niet meer dan dit. MailerSend neemt tot 25 MB aan, maar een
+ * bijlage wordt in de mail een derde groter (base64), en Gmail en Outlook
+ * weigeren een bericht rond de 20 à 25 MB. Met 15 MB komt het overal aan.
+ */
+export const BIJLAGEN_MAX_BYTES = 15 * 1024 * 1024;
+export const BIJLAGEN_MAX_AANTAL = 10;
+
+/**
+ * Vercel neemt per verzoek maximaal 4,5 MB aan; de browser stuurt grotere
+ * bestanden daarom in stukken van deze grootte.
+ */
+export const BIJLAGE_STUK_BYTES = 3 * 1024 * 1024;
+
+export function aantalStukken(grootte: number): number {
+  return Math.max(1, Math.ceil(grootte / BIJLAGE_STUK_BYTES));
+}
 
 export type BijlageSoort = "pdf" | "png" | "jpg";
 

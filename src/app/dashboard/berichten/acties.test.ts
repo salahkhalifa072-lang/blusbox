@@ -11,12 +11,18 @@ const h = vi.hoisted(() => ({
   stuurContactantwoord: vi.fn(),
   legAntwoordVast: vi.fn(),
   contactberichtMetAntwoorden: vi.fn(),
+  zetUploadsInElkaar: vi.fn(),
+  wisUploads: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/sessie", () => ({ vereisDashboard: h.vereisDashboard }));
 vi.mock("@/lib/mail", () => ({ stuurContactantwoord: h.stuurContactantwoord }));
+vi.mock("@/db/bijlage-uploads", () => ({
+  zetUploadsInElkaar: h.zetUploadsInElkaar,
+  wisUploads: h.wisUploads,
+}));
 vi.mock("@/db/contact", () => ({
   contactberichtMetAntwoorden: h.contactberichtMetAntwoorden,
   legAntwoordVast: h.legAntwoordVast,
@@ -28,16 +34,20 @@ vi.mock("@/db/contact", () => ({
 const { beantwoord } = await import("./acties");
 
 const ID = "92cb3099-c82c-4adc-b590-4a20240205e9";
+const U1 = "11111111-1111-4111-8111-111111111111";
+const U2 = "22222222-2222-4222-8222-222222222222";
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
 
-function formulier(bijlagen: File[] = []) {
+function formulier(bijlageIds: string[] = []) {
   const f = new FormData();
   f.set("id", ID);
   f.set("onderwerp", "Re: Testrapport");
   f.set("tekst", "Hierbij het testrapport.");
-  for (const b of bijlagen) f.append("bijlagen", b);
+  for (const b of bijlageIds) f.append("bijlageIds", b);
   return f;
 }
+
+const opgehaald = (...b: { id: string; naam: string; bytes: Uint8Array }[]) => ({ ok: true, bestanden: b });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,13 +64,16 @@ beforeEach(() => {
     },
     antwoorden: [],
   });
+  h.zetUploadsInElkaar.mockResolvedValue(opgehaald());
 });
 
 describe("beantwoord met bijlagen", () => {
-  it("stuurt de bijlage mee en bewaart alleen naam en grootte", async () => {
-    const uit = await beantwoord({ fase: "leeg" }, formulier([new File([PDF], "Testrapport.pdf")]));
+  it("stuurt de bijlage mee, bewaart alleen naam en grootte en wist de upload", async () => {
+    h.zetUploadsInElkaar.mockResolvedValue(opgehaald({ id: U1, naam: "Testrapport.pdf", bytes: PDF }));
+    const uit = await beantwoord({ fase: "leeg" }, formulier([U1]));
     expect(uit).toEqual({ fase: "klaar", melding: expect.stringContaining("met 1 bijlage") });
 
+    expect(h.zetUploadsInElkaar).toHaveBeenCalledWith([U1], "a");
     const mail = h.stuurContactantwoord.mock.calls[0][0];
     expect(mail.naar).toBe("klant@example.nl");
     expect(mail.bijlagen).toEqual([{ filename: "Testrapport.pdf", content: Buffer.from(PDF).toString("base64") }]);
@@ -68,6 +81,7 @@ describe("beantwoord met bijlagen", () => {
     const vast = h.legAntwoordVast.mock.calls[0][0];
     expect(vast.bijlagen).toEqual([{ naam: "Testrapport.pdf", grootte: PDF.length }]);
     expect(JSON.stringify(vast)).not.toContain(Buffer.from(PDF).toString("base64"));
+    expect(h.wisUploads).toHaveBeenCalledWith([U1], "a");
   });
 
   it("zonder bijlagen werkt alles als vroeger", async () => {
@@ -76,37 +90,50 @@ describe("beantwoord met bijlagen", () => {
     expect(h.stuurContactantwoord.mock.calls[0][0].bijlagen).toEqual([]);
   });
 
-  it("verstuurt niets als een bijlage niet deugt, en houdt de tekst vast", async () => {
-    const exe = new File([new Uint8Array([0x4d, 0x5a, 0x90, 0x00])], "rapport.pdf");
-    const uit = await beantwoord({ fase: "leeg" }, formulier([new File([PDF], "goed.pdf"), exe]));
+  it("controleert het hele bestand nog eens: geen document, dan niets verstuurd en upload weg", async () => {
+    const exe = new Uint8Array([0x4d, 0x5a, 0x90, 0x00]);
+    h.zetUploadsInElkaar.mockResolvedValue(
+      opgehaald({ id: U1, naam: "goed.pdf", bytes: PDF }, { id: U2, naam: "rapport.pdf", bytes: exe }),
+    );
+    const uit = await beantwoord({ fase: "leeg" }, formulier([U1, U2]));
     expect(uit).toEqual({
       fase: "fout",
       melding: expect.stringContaining("geen PDF, JPG of PNG"),
       waarden: { onderwerp: "Re: Testrapport", tekst: "Hierbij het testrapport." },
+      opnieuwUploaden: true,
     });
     expect(h.stuurContactantwoord).not.toHaveBeenCalled();
     expect(h.legAntwoordVast).not.toHaveBeenCalled();
+    expect(h.wisUploads).toHaveBeenCalledWith([U1, U2], "a");
   });
 
-  it("legt niets vast als de mail niet weg kon", async () => {
+  it("weigert rommel als id zonder iets op te halen", async () => {
+    const uit = await beantwoord({ fase: "leeg" }, formulier(["../../etc", U1]));
+    expect(uit).toMatchObject({ fase: "fout", opnieuwUploaden: true });
+    expect(h.zetUploadsInElkaar).not.toHaveBeenCalled();
+    expect(h.stuurContactantwoord).not.toHaveBeenCalled();
+  });
+
+  it("verlopen of andermans upload: niet versturen, opnieuw laten uploaden", async () => {
+    h.zetUploadsInElkaar.mockResolvedValue({ ok: false, melding: "Een bijlage is verlopen of niet gevonden." });
+    const uit = await beantwoord({ fase: "leeg" }, formulier([U1]));
+    expect(uit).toMatchObject({ fase: "fout", opnieuwUploaden: true });
+    expect(h.stuurContactantwoord).not.toHaveBeenCalled();
+  });
+
+  it("mail mislukt: niets vastgelegd en de upload blijft staan voor een nieuwe poging", async () => {
+    h.zetUploadsInElkaar.mockResolvedValue(opgehaald({ id: U1, naam: "a.pdf", bytes: PDF }));
     h.stuurContactantwoord.mockResolvedValue({ verstuurd: false, reden: "MailerSend gaf 422" });
-    const uit = await beantwoord({ fase: "leeg" }, formulier([new File([PDF], "a.pdf")]));
+    const uit = await beantwoord({ fase: "leeg" }, formulier([U1]));
     expect(uit.fase).toBe("fout");
     expect(h.legAntwoordVast).not.toHaveBeenCalled();
+    expect(h.wisUploads).not.toHaveBeenCalled();
   });
 
-  it("zonder beheerrechten wordt er niets gelezen of verstuurd", async () => {
+  it("zonder beheerrechten wordt er niets opgehaald of verstuurd", async () => {
     h.vereisDashboard.mockRejectedValue(new Error("Geen toegang"));
-    let gelezen = false;
-    const f = formulier();
-    const lokaas = new File([PDF], "a.pdf");
-    lokaas.arrayBuffer = async () => {
-      gelezen = true;
-      return PDF.buffer;
-    };
-    f.append("bijlagen", lokaas);
-    await expect(beantwoord({ fase: "leeg" }, f)).rejects.toThrow("Geen toegang");
-    expect(gelezen).toBe(false);
+    await expect(beantwoord({ fase: "leeg" }, formulier([U1]))).rejects.toThrow("Geen toegang");
+    expect(h.zetUploadsInElkaar).not.toHaveBeenCalled();
     expect(h.contactberichtMetAntwoorden).not.toHaveBeenCalled();
     expect(h.stuurContactantwoord).not.toHaveBeenCalled();
   });

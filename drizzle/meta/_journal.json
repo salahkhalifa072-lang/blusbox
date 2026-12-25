@@ -141,6 +141,13 @@
       "when": 1798063867648,
       "tag": "0019_bijlagen_bij_antwoord",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798192980828,
+      "tag": "0020_bijlage_uploads",
+      "breakpoints": true
     }
   ]
 }

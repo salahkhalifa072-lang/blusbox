@@ -1,13 +1,16 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import {
+  BIJLAGE_STUK_BYTES,
   BIJLAGEN_ACCEPT,
   BIJLAGEN_MAX_AANTAL,
   BIJLAGEN_MAX_BYTES,
+  aantalStukken,
   leesbareGrootte,
 } from "@/lib/bijlagen";
+import { startBijlage, stuurBijlageStuk } from "./bijlage-acties";
 import { beantwoord, voegReactieToe, voegToe, type AntwoordStaat } from "./acties";
 
 const LEEG: AntwoordStaat = { fase: "leeg" };
@@ -59,6 +62,10 @@ function bijlagenProbleem(bestanden: File[]): string | null {
  * Het formulier wordt zelf verstuurd in plaats van via `action`: React
  * leegt een formulier na elke actie, en bij een fout zou je dan ook alle
  * gekozen bijlagen opnieuw moeten zoeken.
+ *
+ * Bijlagen gaan eerst in stukken naar de server (Vercel neemt per verzoek
+ * maximaal 4,5 MB aan), daarna gaat het antwoord met alleen de id's. Wat
+ * al geüpload is, wordt bij opnieuw proberen niet nog eens gestuurd.
  */
 export function Antwoordformulier({
   id,
@@ -72,11 +79,20 @@ export function Antwoordformulier({
   /** Staat de koppeling met de mailbox aan, dan komen reacties vanzelf hier. */
   automatisch: boolean;
 }) {
-  const [staat, actie, bezig] = useActionState(beantwoord, LEEG);
+  const [staat, actie, versturen] = useActionState(beantwoord, LEEG);
   const [bestanden, zetBestanden] = useState<File[]>([]);
+  const [voortgang, zetVoortgang] = useState<number | null>(null);
+  const [uploadFout, zetUploadFout] = useState<string | null>(null);
+  const geupload = useRef(new Map<File, string>());
   const kiezer = useRef<HTMLInputElement>(null);
   const probleem = bijlagenProbleem(bestanden);
   const totaal = bestanden.reduce((s, b) => s + b.size, 0);
+  const bezig = versturen || voortgang !== null;
+
+  // Zegt de server dat de uploads weg zijn, dan de volgende keer opnieuw.
+  useEffect(() => {
+    if (staat.fase === "fout" && staat.opnieuwUploaden) geupload.current.clear();
+  }, [staat]);
 
   if (staat.fase === "klaar") {
     return (
@@ -100,12 +116,49 @@ export function Antwoordformulier({
     if (kiezer.current) kiezer.current.value = "";
   }
 
-  function verstuur(e: FormEvent<HTMLFormElement>) {
+  async function upload(bestand: File, klaar: () => void): Promise<string> {
+    const al = geupload.current.get(bestand);
+    if (al) {
+      for (let i = 0; i < aantalStukken(bestand.size); i++) klaar();
+      return al;
+    }
+    const start = await startBijlage(bestand.name, bestand.size);
+    if (!start.ok) throw new Error(start.melding);
+    for (let i = 0; i < aantalStukken(bestand.size); i++) {
+      const stuk = new FormData();
+      stuk.set("id", start.id);
+      stuk.set("volgnummer", String(i));
+      stuk.set("stuk", bestand.slice(i * BIJLAGE_STUK_BYTES, (i + 1) * BIJLAGE_STUK_BYTES), "stuk");
+      const r = await stuurBijlageStuk(stuk);
+      if (!r.ok) throw new Error(`${bestand.name}: ${r.melding}`);
+      klaar();
+    }
+    geupload.current.set(bestand, start.id);
+    return start.id;
+  }
+
+  async function verstuur(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (bezig || probleem) return;
     const formData = new FormData(e.currentTarget);
-    formData.delete("bijlagen");
-    for (const b of bestanden) formData.append("bijlagen", b, b.name);
+    zetUploadFout(null);
+    const ids: string[] = [];
+    if (bestanden.length) {
+      const alle = bestanden.reduce((s, b) => s + aantalStukken(b.size), 0);
+      let gedaan = 0;
+      zetVoortgang(0);
+      try {
+        for (const b of bestanden) {
+          ids.push(await upload(b, () => zetVoortgang(Math.round((++gedaan / alle) * 100))));
+        }
+      } catch (fout) {
+        zetUploadFout(fout instanceof Error && fout.message ? fout.message : "Uploaden mislukt. Probeer het opnieuw.");
+        zetVoortgang(null);
+        return;
+      }
+      zetVoortgang(null);
+    }
+    for (const id of ids) formData.append("bijlageIds", id);
     startTransition(() => actie(formData));
   }
 
@@ -138,6 +191,7 @@ export function Antwoordformulier({
               multiple
               accept={BIJLAGEN_ACCEPT}
               onChange={(e) => voegBestandenToe(e.currentTarget.files)}
+              disabled={bezig}
               className="sr-only"
             />
           </label>
@@ -155,6 +209,7 @@ export function Antwoordformulier({
                 <button
                   type="button"
                   onClick={() => zetBestanden((oud) => oud.filter((_, j) => j !== i))}
+                  disabled={bezig}
                   className="shrink-0 text-xs text-staal-tekst underline underline-offset-4 hover:text-antraciet"
                   aria-label={`${b.name} weghalen`}
                 >
@@ -167,8 +222,8 @@ export function Antwoordformulier({
             ) : null}
           </ul>
         ) : null}
-        {probleem ? (
-          <p role="alert" className="mt-2 text-sm text-blusrood-op-licht">{probleem}</p>
+        {probleem || uploadFout ? (
+          <p role="alert" className="mt-2 text-sm text-blusrood-op-licht">{probleem ?? uploadFout}</p>
         ) : null}
       </div>
 
@@ -178,7 +233,13 @@ export function Antwoordformulier({
         disabled={bezig || Boolean(probleem)}
         className="rounded-full bg-antraciet px-5 py-2.5 text-sm text-kastwit transition-opacity hover:opacity-85 disabled:opacity-60"
       >
-        {bezig ? (bestanden.length ? "Versturen met bijlagen…" : "Versturen…") : "Versturen"}
+        {voortgang !== null
+          ? `Bijlagen uploaden… ${voortgang}%`
+          : versturen
+            ? bestanden.length
+              ? "Versturen met bijlagen…"
+              : "Versturen…"
+            : "Versturen"}
       </button>
     </form>
   );
